@@ -724,8 +724,6 @@ Rules:
 
 # Dead-Letter Strategy
 
-DLT publication is not implemented in R26.6.
-
 Current service integration status:
 
 - Booking, Inventory, and Payment consumer flows use service-owned bounded
@@ -1079,8 +1077,8 @@ mvn clean verify
 # Related Documentation
 
 ```text
-docs/00_PROJECT_CONTEXT.md
-docs/01_AI_CONTEXT.md
+README.md
+AGENTS.md
 docs/02_ARCHITECTURE.md
 docs/05_CODING_CONVENTIONS.md
 docs/06_DATABASE_DESIGN.md

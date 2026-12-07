@@ -44,10 +44,10 @@ Showtime references and stored seat/booking prices are not reassigned or updated
 
 Additional conflicts from the existing publish endpoint:
 
-| HTTP | Code | Meaning |
-| --- | --- | --- |
-| 409 | INVENTORY_PRICING_POLICY_PUBLICATION_SUPERSEDED | A newer/equal revision is already published; create a newer draft. |
-| 409 | INVENTORY_PRICING_POLICY_PUBLICATION_SCOPE_CONFLICT | Add the missing currently covered cinemas to the draft before publishing. |
+| HTTP | Code                                                | Meaning                                                                   |
+| ---- | --------------------------------------------------- | ------------------------------------------------------------------------- |
+| 409  | INVENTORY_PRICING_POLICY_PUBLICATION_SUPERSEDED     | A newer/equal revision is already published; create a newer draft.        |
+| 409  | INVENTORY_PRICING_POLICY_PUBLICATION_SCOPE_CONFLICT | Add the missing currently covered cinemas to the draft before publishing. |
 
 Publishing the same still-PUBLISHED revision remains an idempotent metadata
 read, without another retirement pass. Publishing a RETIRED revision is rejected
@@ -118,14 +118,3 @@ PricingPolicyRetirementTest adds unexecuted source cases for scope union,
 retirement metadata preservation, obsolete drafts, invalid fare validation,
 idempotent publish and rejecting reactivation of retired revisions. MySQL
 concurrency/rollback and HTTP checks remain pending.
-
-Production and all test sources compiled successfully (including the added
-regressions) with:
-
-```powershell
-mvn -o "-Dmaven.repo.local=C:/Users/Administrator/.m2/repository" -pl services/inventory-service -am -DskipTests test-compile
-```
-
-The initial sandboxed attempt could not read a Maven test dependency; the same
-command succeeded with approved access outside the sandbox. `git diff --check`
-passed. `test-compile` compiles test source but does not execute tests.

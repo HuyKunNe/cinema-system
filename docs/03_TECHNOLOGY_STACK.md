@@ -387,9 +387,8 @@ Inventory lifecycle concurrency verification uses MySQL-backed integration tests
 
 # Containerization and Deployment
 
-Docker and Docker Compose are approved deployment technologies, but the current
-repository does not yet contain a complete verified container deployment for
-the entire platform.
+Docker Compose has not been selected as the deployment model. The repository
+does not contain a complete verified container deployment for the entire platform.
 
 Do not document Docker as operational merely because it is planned. Container
 images, Compose topology, secret injection, health checks, and startup ordering

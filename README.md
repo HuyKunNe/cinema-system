@@ -43,7 +43,7 @@ implemented.
 
 # Current Status
 
-Source review on 2026-11-26 (capabilities below are not an end-to-end runtime certification):
+Current source capabilities and remaining limitations:
 
 | Service   | Current source capabilities                                                                                                      | Remaining limitations                                                                              |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -114,66 +114,14 @@ Current maintenance checkpoint:
 
 R28 Notification Service is intentionally deferred. It is not the active implementation checkpoint.
 
-P0.1 documentation synchronization was completed by source review on 2026-11-06
-against `main` at `ac09155`. The next work item is **P0.2**, continuing the
-Inventory maintenance checkpoint. Source implementation is present, but closure
-still requires execution of the newly added direct MySQL
-confirmation-versus-cancellation/expiration race tests and the other pending
-verification gates. See
-`docs/10_ROADMAP.md#post-r27-inventory-lifecycle-release-hardening` for the
-invariants, evidence and remaining criteria. No automated checks were run for
-this documentation review.
+P0.2 remains open for Inventory lifecycle-release concurrency, rollback and
+retry verification. See [roadmap](docs/10_ROADMAP.md#post-r27-inventory-lifecycle-release-hardening)
+for exit criteria and [changelog](docs/11_CHANGELOG.md) for historical R27 results.
+Historical acceptance does not verify subsequent changes or the current runtime.
 
-The R27 verification notes below record historical acceptance, not verification
-of subsequent changes. Commit `ae85063` removed the refund HTTP API,
-reconciliation administration HTTP APIs and scheduled refund processing.
-Internal refund/reconciliation code remains; these APIs are not current FE
-capabilities. Restoring them requires a separately approved scope.
-
-R27.10.8 historically completed the financial administration HTTP/security boundary:
-
-- authenticated full-refund request endpoint;
-- reconciliation resolve and reject endpoints;
-- Payment-owned financial audit read endpoint;
-- `payment:refund`, `payment:reconcile`, and `payment:audit` authorization boundaries;
-- trusted financial actor identity derived from the validated JWT subject;
-- controller request validation;
-- dedicated `401`, `403`, and allowed-access security verification;
-- Payment Service controller and service regression verification.
-
-R27.11 is complete.
-
-Verified Kafka and Outbox reliability now includes:
-
-- bounded retry for retryable `payment-requested` consumer failures;
-- direct DLT routing for permanent validation failures;
-- sanitized DLT publication without exception class, cause, message, or stack-trace leakage;
-- canonical `payment-succeeded` and `payment-failed` Outbox publication through the real Kafka publisher path;
-- successful Outbox acknowledgement through `PROCESSING -> SENT`;
-- failed publication persistence through `PROCESSING -> FAILED`;
-- bounded exponential retry scheduling;
-- processing-lease release after publication failure;
-- maximum-attempt exhaustion that prevents automatic fourth and later publication attempts;
-- Payment Kafka and Outbox regression verification.
-
-R27.12 is complete.
-
-Verified Saga integration and concurrency now includes:
-
-- successful Booking -> Payment -> Booking -> Inventory convergence;
-- Payment-failure compensation through explicit seat release;
-- Payment success/failure terminal-result races;
-- Booking cancellation/expiration versus Payment-result races;
-- Inventory confirmation versus release races;
-- duplicate and delayed cross-Saga event idempotency;
-- processed-event rollback for losing competing transactions;
-- cross-service correlation and causation propagation;
-- full Saga concurrency regression verification.
-
-R27.13 subsequently completed Payment stabilization and closure. The active
-checkpoint remains Inventory lifecycle-release lock hardening (P0.2).
-
-> See `docs/10_ROADMAP.md` for authoritative checkpoint scope and exit criteria.
+Refund HTTP APIs, reconciliation administration HTTP APIs and scheduled refund
+processing have been removed. Internal classes remain, but these are not current
+FE capabilities; restoring them requires a separately approved scope.
 
 ---
 
@@ -414,8 +362,8 @@ detection, explicit token revocation and secure OIDC RP-Initiated Logout. Sensit
 | Observability          | Actuator, Micrometer, and OpenTelemetry                                  |
 | Testing                | JUnit Jupiter, Mockito, Spring Test, and Testcontainers 1.21.3           |
 
-Docker and Docker Compose are approved deployment technologies, but the
-repository does not yet contain a verified root Compose topology.
+Docker Compose has not been selected as the deployment model. The repository
+does not contain a verified root Compose topology.
 
 ---
 
@@ -616,8 +564,6 @@ startup model and required environment variables.
 
 | Document                        | Purpose                                                           |
 | ------------------------------- | ----------------------------------------------------------------- |
-| `docs/00_PROJECT_CONTEXT.md`    | Project state and current checkpoint                              |
-| `docs/01_AI_CONTEXT.md`         | Continuation context and implementation guardrails                |
 | `docs/02_ARCHITECTURE.md`       | System architecture and ownership                                 |
 | `docs/03_TECHNOLOGY_STACK.md`   | Versioned technology baseline                                     |
 | `docs/04_MODULES.md`            | Module responsibilities                                           |
@@ -707,7 +653,8 @@ Before closing a checkpoint:
    `IllegalArgumentException`.
 3. Add Flyway migrations instead of editing applied migrations.
 4. Add or update relevant tests.
-5. Run `mvn clean verify` from the repository root.
+5. Run required verification only when authorized. Do not execute tests by
+   default or close verification gates that have not been run.
 6. Synchronize roadmap, changelog, architecture, and affected documentation.
 
 ---

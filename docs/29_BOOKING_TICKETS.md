@@ -1,6 +1,6 @@
 # Vé theo đơn vị ghế — BE-U04
 
-## QR nhận vé cấp booking — source ngày 2026-11-20
+## QR nhận vé cấp booking
 
 Phần này bổ sung vào luồng giả lập in bên dưới. Đã có hai endpoint mới trong Booking Service, tách biệt QR/check-in từng vé, không sửa FE. Những ghi chú “chưa có pickup-pass/lookup QR booking” trong các mốc cũ bên dưới được thay thế bởi phần này. Vẫn chưa có print-jobs vật lý, printer callback, suffix search, trang User/Admin/Staff mới hoặc generated client cho API mới.
 
@@ -10,14 +10,14 @@ Phần này bổ sung vào luồng giả lập in bên dưới. Đã có hai end
 
 Chỉ chủ booking được đọc, kể cả ADMIN cũng không được bỏ qua ownership tại API User này; booking không thuộc caller trả 404 BOOKING_NOT_FOUND. UUIDv7 đầy đủ tiếp tục dùng trong path, FK và response. Response HTTP 200 theo ApiResponse, Cache-Control no-store, data gồm bookingId, displayCode, bookingStatus, status, expectedTickets, issuedTickets, expiresAt, qrPayload. displayCode là 6 ký tự cuối UUID viết hoa, có thể trùng; không phải credential và không thay bookingId.
 
-| status | Ý nghĩa | qrPayload |
-| --- | --- | --- |
-| NOT_CONFIRMED | Booking chưa CONFIRMED; đọc bookingStatus để phân biệt đang xử lý với CANCELLED/EXPIRED/REJECTED/PAYMENT_FAILED, không mặc định tất cả là chờ | null |
-| WAITING_FOR_TICKETS | CONFIRMED nhưng còn thiếu đơn vị vé | null |
-| READY | Đủ toàn bộ vé hợp lệ, tất cả ISSUED, lịch/rạp còn phục vụ pickup và chưa quá hạn | QR booking |
-| EXPIRED | Đã quá hạn nhận vé theo quy tắc phía dưới | null |
-| TICKETS_USED | Bộ vé đầy đủ nhưng có vé USED | null |
-| UNAVAILABLE | Snapshot/tập vé không nhất quán, lịch/rạp không nhận pickup, hoặc trạng thái vừa đổi khiến cần đọc lại context | null |
+| status              | Ý nghĩa                                                                                                                                       | qrPayload  |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| NOT_CONFIRMED       | Booking chưa CONFIRMED; đọc bookingStatus để phân biệt đang xử lý với CANCELLED/EXPIRED/REJECTED/PAYMENT_FAILED, không mặc định tất cả là chờ | null       |
+| WAITING_FOR_TICKETS | CONFIRMED nhưng còn thiếu đơn vị vé                                                                                                           | null       |
+| READY               | Đủ toàn bộ vé hợp lệ, tất cả ISSUED, lịch/rạp còn phục vụ pickup và chưa quá hạn                                                              | QR booking |
+| EXPIRED             | Đã quá hạn nhận vé theo quy tắc phía dưới                                                                                                     | null       |
+| TICKETS_USED        | Bộ vé đầy đủ nhưng có vé USED                                                                                                                 | null       |
+| UNAVAILABLE         | Snapshot/tập vé không nhất quán, lịch/rạp không nhận pickup, hoặc trạng thái vừa đổi khiến cần đọc lại context                                | null       |
 
 qrPayload/expiresAt luôn xuất hiện, kể cả null; FE phải xóa QR đang hiển thị khi response mới không còn READY. READY chỉ nói QR dùng để tra cứu bộ vé đã phát hành; không khẳng định máy in sẵn sàng hoặc đã in. Không tự phát hành vé/recover vé trong GET. Đơn không CONFIRMED không cần gọi Inventory. Khi Inventory lỗi, owner GET kiểm tra lại booking và số đơn vị vé dưới khóa Booking: nếu trạng thái đã đổi thì trả NOT_CONFIRMED theo dữ liệu mới; nếu CONFIRMED, có đơn vị ghế nhưng còn thiếu vé thì trả WAITING_FOR_TICKETS với qrPayload/expiresAt đều null. Đây chỉ là trạng thái phát hành cục bộ, chưa xác minh được hạn/lịch; không coi là pass hợp lệ. Nếu số lượng vé bằng/vượt số đơn vị ghế hoặc dữ liệu không đủ để chứng minh đang thiếu, giữ 503 BOOKING_PICKUP_CONTEXT_UNAVAILABLE. Không tạo hoặc trả credential mới khi thiếu context. Nhánh có Inventory hoạt động giữ nguyên quy tắc hạn và kiểm tra bộ vé đầy đủ.
 
@@ -54,7 +54,7 @@ Lỗi mới: 400 BOOKING_PICKUP_QR_INVALID (prefix/format/Base64 không canonica
 
 ### Persistence, tương thích và kiểm tra
 
-V13__booking_pickup_passes.sql thêm bảng MySQL booking_pickup_passes: FK booking trong cùng DB, unique booking_id, unique token phân biệt hoa/thường, expires_at, version/audit và index expiry. Không sửa V1–V12, driver/dialect hoặc User DB. Không backfill token cho booking cũ; owner GET đủ điều kiện sẽ cấp lười. Triển khai User context API/V4 và Booking V12/V13 trước code mới; chưa chạy migration trong lượt source này. Rollback cần dừng writer, lưu/bảo vệ credential và audit trước khi bỏ bảng mới; không xóa booking/vé hoặc đổi trạng thái vé. Giữ dữ liệu V12 của simulator.
+V13\_\_booking_pickup_passes.sql thêm bảng MySQL booking_pickup_passes: FK booking trong cùng DB, unique booking_id, unique token phân biệt hoa/thường, expires_at, version/audit và index expiry. Không sửa V1–V12, driver/dialect hoặc User DB. Không backfill token cho booking cũ; owner GET đủ điều kiện sẽ cấp lười. Triển khai User context API/V4 và Booking V12/V13 trước code mới; chưa chạy migration trong lượt source này. Rollback cần dừng writer, lưu/bảo vệ credential và audit trước khi bỏ bảng mới; không xóa booking/vé hoặc đổi trạng thái vé. Giữ dữ liệu V12 của simulator.
 
 Dùng lại client User/Inventory, thêm cách đọc lịch cho pickup để API có thể phân biệt EXPIRED/UNAVAILABLE, giữ rule status/active của simulator. Schedule record bổ sung metadata, có overload constructor cũ để giữ tương thích source nội bộ. BookingTicketSetValidator dùng chung cho pickup và simulator; bổ sung đối chiếu showtimeId của đơn vị ghế để không nhận nhầm snapshot. API QR từng vé và Kafka/payment contract không đổi. Không thêm Swagger annotation; controller/DTO mới được springdoc suy ra khi service chạy.
 
@@ -62,11 +62,9 @@ Ownership được kiểm tra trước khi gọi Inventory và kiểm tra lại 
 
 Kiểm tra thủ công cần làm sau triển khai: owner đúng/sai; PENDING/RESERVED không QR; CONFIRMED thiếu/đủ vé; ghế COUPLE; GET lặp/đồng thời cùng QR; QR ticket/suffix/random/sai Base64 bị chặn; STAFF sai rạp, account bị khóa/revoke role/đổi rạp với JWT cũ; ADMIN tra cứu mọi rạp; thời điểm đúng/sau +15 phút; đổi lịch sớm/muộn theo quy tắc min; booking hủy/suất hủy/rạp inactive; USED trả trạng thái và chặn mô phỏng; lookup không thêm simulation hoặc đổi vé; gọi simulation phải kiểm tra lại trạng thái; response/toString không lộ token ngoài owner QR. Chưa thực hiện các thao tác ghi này, chưa sửa FE hoặc generate client. Sau khi deploy, xuất /v3/api-docs thật rồi đối chiếu required/nullable và generate client mới.
 
-Kiểm tra source lượt pickup: Maven offline `-pl services/booking-service -am -DskipTests test-compile` BUILD SUCCESS cho 17 module. Chỉ biên dịch main/test source, không thực thi test. Quét source pickup không thấy wildcard import, import không dùng theo kiểm tra tên hoặc throw generic Java mới. `git diff --check` không có lỗi whitespace. Chưa chạy migration, gọi API, khởi động service, xác minh race hoặc xuất schema runtime.
+## Máy in giả lập
 
-## Máy in giả lập — source ngày 2026-11-20
-
-Đã thêm luồng giả lập in theo UUID booking, dành cho ADMIN hoặc STAFF đúng rạp. Đây là endpoint riêng để thử nghiệp vụ trước khi nối máy in thật; chưa triển khai pickup-pass, lookup QR booking hay print-jobs vật lý. Không đổi QR từng vé/check-in hoặc tạo vé giả. Các ghi chú “chưa có quyền Staff theo rạp trong Booking” bên dưới mô tả bước nền tảng; chỉ endpoint giả lập mới được mở cho STAFF sau kiểm tra scope, các route management cũ vẫn ADMIN.
+Luồng giả lập in theo UUID booking dành cho ADMIN hoặc STAFF đúng rạp. Đây là endpoint riêng để thử nghiệp vụ trước khi nối máy in thật. Pickup-pass và lookup QR booking đã có theo contract ở đầu tài liệu; print-jobs vật lý chưa được triển khai. Không đổi QR từng vé/check-in hoặc tạo vé giả. Các ghi chú “chưa có quyền Staff theo rạp trong Booking” bên dưới mô tả bước nền tảng; chỉ endpoint giả lập mới được mở cho STAFF sau kiểm tra scope, các route management cũ vẫn ADMIN.
 
 ### Bật và gọi API
 
@@ -114,24 +112,12 @@ gốc. Booking hủy, suất không còn trạng thái phục vụ, rạp inacti
 minh được phụ thuộc vẫn bị chặn như chính sách replay POST hiện hành.
 
 GET chỉ đọc snapshot đã lưu, không đọc lại/đổi các vé, không tạo job, không
-mô phỏng lần nữa và không thay completedAt. Không áp cửa sổ *tạo* job +15 phút
+mô phỏng lần nữa và không thay completedAt. Không áp cửa sổ _tạo_ job +15 phút
 cho việc đọc kết quả cũ; vẫn phải qua các điều kiện quyền/trạng thái vừa nêu.
 Vé USED sau lần mô phỏng không làm mất lịch sử snapshot, nhưng kết quả đọc này
 không phải quyền in hoặc quyền tạo lại job. POST và các kiểm tra chống in lại/
 idempotency vẫn giữ nguyên. Khi lookup báo simulationEnabled=true và đã có
 simulation, Staff có thể GET để đọc kết quả thay vì tạo key mới.
-
-Nguồn PrintSimulationReadTest bổ sung năm tình huống: đọc snapshot sau cửa sổ
-tạo job và giữ actor gốc, chưa có job, sai rạp snapshot, sai rạp hiện tại và
-booking bị hủy. Đây là unit source với repository mock/JSON mapper thật; không
-phải bằng chứng MySQL concurrency hoặc phân quyền HTTP runtime. Chưa chạy test.
-
-Kiểm tra nguồn GET: Maven offline
-`-pl services/booking-service -am -DskipTests test-compile` BUILD SUCCESS cho
-17 module. Không thực thi năm test case, bật simulator hoặc gọi API ghi/đọc
-job thực tế. git diff --check không có lỗi whitespace. Cần đối chiếu OpenAPI
-khi flag được bật và kiểm tra scope/replay trên môi trường được duyệt trước
-khi dùng ở Staff/POS. Generated client FE hiện chưa có lệnh gọi simulator này.
 
 Mỗi booking tối đa một row booking_print_simulations. Cùng key/actor/device/outcome trả snapshot kết quả cũ; không thực hiện mô phỏng lần nữa, kể cả vé đã USED sau lần đầu. Vẫn kiểm tra lại quyền/rạp, trạng thái CONFIRMED, lịch/rạp hợp lệ trước khi trả snapshot. Kết quả replay là lịch sử, không phải quyền in hiện tại. Replay không kiểm tra lại thời hạn tạo job nên có thể đọc kết quả cũ sau +15 phút nếu các điều kiện quyền/lịch còn hợp lệ.
 
@@ -147,9 +133,7 @@ Giới hạn: context User và lịch Inventory là snapshot trước transactio
 
 Kiểm tra thủ công sau triển khai (chưa thực hiện ở lượt source này): flag tắt không có endpoint; USER/STAFF sai rạp bị chặn; ADMIN đúng role DB được mọi rạp; tắt account/đổi rạp/revoke role rồi dùng token cũ phải bị chặn theo context mới; vé thiếu/USED/đơn không CONFIRMED không tạo row; mô phỏng hai outcome trên hai booking khác nhau; retry cùng key giữ jobId/snapshot và không thêm row; key khác hoặc cùng key payload khác bị 409; check-in cạnh tranh không tạo job mới sau USED; kiểm tra +15 phút, Inventory/User lỗi, body/header sai. Không bật service hoặc ghi DB tự động chỉ để xác minh.
 
-Kiểm tra biên dịch cuối: Maven offline `-pl services/booking-service,services/user-service -am -DskipTests test-compile` BUILD SUCCESS cho 18 module, gồm main/test source và không thực thi test case. `git diff --check` không có lỗi whitespace. Chưa gọi API, chạy migration, khởi động service hoặc xác minh OpenAPI runtime/thiết bị. Khi bật simulator và triển khai schema, cần đọc /v3/api-docs thật trước khi generate client.
-
-## QR booking và Staff/POS — quyết định ngày 2026-11-20
+## QR booking và Staff/POS
 
 Đây là workflow mới, tách khỏi QR từng vé và check-in bên dưới. Quyết định đã chốt:
 
@@ -158,7 +142,7 @@ Kiểm tra biên dịch cuối: Maven offline `-pl services/booking-service,serv
 - QR booking hết hạn tại startsAt + 15 phút; lookup không đánh dấu USED. Chỉ chủ booking CONFIRMED và đã đủ toàn bộ vé được nhận QR. Ghế COUPLE là một đơn vị vé, capacity 2.
 - Print job bị chặn nếu đã có lần in hoặc bất kỳ vé nào USED. Không in một phần booking; không tự coi tạo job là in vật lý thành công. Quét/bấm lặp phải dùng idempotency và kiểm tra lại phạm vi rạp phía server.
 
-**Đã có source ở bước nền tảng:** API quản lý tài khoản nhân viên và gán rạp trong User Service, mô tả bên dưới. **Chưa có:** pickup-pass, lookup QR booking, print job, API xác nhận máy in, quyền Staff theo rạp trong Booking, suffix search, trang FE và generated client mới. Không gọi các endpoint đề xuất trong hội thoại như thể đã tồn tại. Không mở quyền STAFF cho các route quản lý Booking hiện tại.
+API nhân viên, pickup-pass, lookup QR booking và simulator được mô tả trong tài liệu này. Chưa có adapter in vật lý, API xác nhận máy in hoặc tìm kiếm theo suffix. Check-in vẫn theo quyền ADMIN riêng.
 
 ### API Admin quản lý nhân viên
 
@@ -171,11 +155,6 @@ ID. Không giữ object ban đầu làm tham chiếu cho profile và assignment.
 nguồn kiểm thử AdministrativeStaffPersistenceTest cho trường hợp này; chưa chạy
 test hoặc tạo tài khoản thật qua API. Không đổi contract, quyền, mật khẩu,
 trạng thái account, transaction boundary hoặc migration MySQL.
-
-Kiểm tra nguồn hardening này: Maven offline
-`-pl services/user-service -am -DskipTests test-compile` BUILD SUCCESS cho
-15 module; chỉ biên dịch mã main/test, không thực thi test case. git diff
---check không có lỗi whitespace. Chưa xác minh persistence qua API/MySQL.
 
 Yêu cầu đồng thời role ADMIN và permission user:manage từ access token do User Service cấp. STAFF/USER hoặc client credential chỉ có user:manage không được gọi. Các route nằm dưới /api/v1/users nên Gateway route hiện có chuyển tiếp tới User Service. User Service kiểm tra cả filter và method security; giữ phân quyền quản trị hiện tại của các endpoint khác.
 
@@ -198,7 +177,7 @@ Trước khi tạo/đổi rạp, User Service đọc GET /api/v1/cinemas/{id} c�
 
 Email/username đã có: 409 USER_STAFF_ACCOUNT_ALREADY_EXISTS, không tự chuyển khách thành STAFF. Chỉ tạo STAFF, không nhận role từ body. Audit STAFF_ACCOUNT_CREATED, USER_ROLE_ASSIGNED và STAFF_CINEMA_CHANGED theo cơ chế security audit hiện có. Nhân viên đã tồn tại từ trước nhưng chưa có assignment không được tự gán rạp hoặc quyền toàn cục; API mới chưa tự di chuyển dữ liệu này. List hiển thị các account có assignment, không suy ra assignment từ role STAFF.
 
-### MySQL, OpenAPI và kiểm chứng bước nền tảng
+### MySQL và triển khai tài khoản nhân viên
 
 V4\_\_staff_cinema_assignments.sql là migration mới của User DB: thêm users.admin_provisioned mặc định false cho dữ liệu cũ; bảng staff_cinema_assignments có unique user_id (một user chỉ có một rạp), FK tới users cho user và actor, index theo rạp/thời điểm và theo thời điểm. cinema_id không có FK liên DB. Đổi rạp cập nhật một row, audit giữ rạp cũ/mới; optimistic version và pessimistic lock bảo vệ cập nhật đồng thời.
 
@@ -210,8 +189,6 @@ Controller/DTO mới được springdoc đọc qua cơ chế common-openapi sẵ
 
 Kiểm tra thủ công cần làm sau khi triển khai: ADMIN tạo STAFF ở rạp active và đăng nhập; USER/STAFF bị 403; trùng email/username bị 409; rạp sai/inactive/Inventory mất kết nối không tạo account; đổi rạp đồng thời vẫn chỉ một assignment và audit đúng; disable/enable rồi đăng nhập lại; list phân trang đúng scope lọc và không có credential. Không chạy test hoặc ghi DB trong lượt triển khai source này.
 
-Kiểm tra source ngày 2026-11-20: `mvn -o "-Dmaven.repo.local=C:/Users/Administrator/.m2/repository" -pl services/user-service -am -DskipTests test-compile` BUILD SUCCESS cho 15 module (main và test source, không thực thi test). `git diff --check` không có lỗi whitespace. Chưa xác minh integration, migration, scope/permission hoặc schema OpenAPI ở runtime; các tiêu chí thủ công trên vẫn mở.
-
 **Đọc kết quả sử dụng:** API owner đọc tickets và ADMIN lookup cùng trả thêm
 checkedInAt, luôn hiện null nếu chưa dùng. Với USED, field chứa thời điểm nhận
 vé gốc đã lưu, không cập nhật khi lookup/retry. Không trả actor nội bộ cho chủ
@@ -219,50 +196,11 @@ vé. TicketResponse.toString che QR; JSON owner vẫn trả payload theo contrac
 để render. Thay đổi là bổ sung field, không đổi endpoint hoặc migration V11.
 FE cần đồng bộ client để hiển thị thời điểm sử dụng; chưa sửa FE.
 
-## Check-in ADMIN — quy tắc mới nhất ngày 2026-11-17
+## Check-in ADMIN
 
 Quyết định đã chốt: quét một lần cho cả capacity của vé, COUPLE nhận cả hai
 người. Cửa sổ inclusive: startsAt - 30 phút <= serverNow <= startsAt + 15 phút.
-Các ghi chú “chưa có check-in/chờ quyết định” bên dưới mô tả giai đoạn trước,
-được thay thế bởi contract này; không có UI Staff hoặc quyền STAFF mới.
-
-`POST /api/v1/bookings/management/tickets/check-in` nhận body qrPayload như
-lookup. Cả Gateway và Booking dùng rule ADMIN hiện có. Response ApiResponse,
-no-store gồm ticketId, bookingId, seatNumber, capacity, result và checkedInAt.
-CHECKED_IN là lượt nhận đầu tiên; ALREADY_USED là vé đã nhận, không cho vào
-lần nữa. Không trả token. Vé USED trả thời điểm gốc, không gọi Inventory lại.
-
-Vé chưa dùng: đọc startsAt/endsAt/status qua API Inventory, ngoài transaction
-ghi, timeout connect 1s/read 2s, không theo redirect. Không suy startsAt từ giá
-trị khác hoặc dùng giờ FE. Thiếu/sai lịch, Inventory lỗi thì không check-in;
-suất CANCELLED/COMPLETED/status không nhận diện bị chặn. CLOSED vẫn được xét
-trong cửa sổ vì đóng bán không đồng nghĩa đóng check-in.
-
-Sau đọc lịch: khóa booking rồi ticket trong transaction, kiểm tra CONFIRMED,
-showtimeId không đổi và giờ server tại lúc giữ khóa. Chuyển ISSUED → USED,
-lưu checkedInAt, checkedInBy và checkInShowtimeStartsAt. Quét đồng thời chỉ
-một lượt CHECKED_IN. Retry sau commit trả ALREADY_USED. Ngoài cửa sổ trả 409
-BOOKING_TICKET_CHECK_IN_WINDOW_CLOSED; suất không nhận vé trả 409
-BOOKING_TICKET_CHECK_IN_NOT_ALLOWED; lỗi xác minh lịch trả system error
-BOOKING_TICKET_SCHEDULE_UNAVAILABLE. Không có nhánh bỏ qua xác minh lịch.
-
-V11 thêm ba cột audit/căn cứ cửa sổ, mở constraint ISSUED/USED và kiểm tra audit
-đầy đủ cùng thời điểm trong cửa sổ cho USED. Triển khai V9 → V10 → V11 trước
-service mới. Không thay migration cũ; rollback code trước, giữ dữ liệu vé USED,
-không reset ISSUED hoặc thu hẹp constraint khi chưa bảo toàn vé đã sử dụng.
-UUID actor không có FK liên DB User. Không đổi Kafka/Payment hoặc sửa FE.
-
-Lịch Inventory đọc qua API là snapshot; chưa có khóa phân tán ngăn lịch bị đổi
-hoặc hủy giữa đọc và commit. Kiểm chứng race này cùng ranh giới -30/+15 phút,
-QR sai, quyền, replay/scan đồng thời và Inventory lỗi vẫn còn mở. Không chạy
-test, migration hoặc check-in ghi DB trong lượt triển khai source.
-
-## Check-in ADMIN — quy tắc mới nhất ngày 2026-11-17
-
-Quyết định đã chốt: quét một lần cho cả capacity của vé, COUPLE nhận cả hai
-người. Cửa sổ inclusive: startsAt - 30 phút <= serverNow <= startsAt + 15 phút.
-Các ghi chú “chưa có check-in/chờ quyết định” bên dưới mô tả giai đoạn trước,
-được thay thế bởi contract này; không có UI Staff hoặc quyền STAFF mới.
+Thao tác này không bổ sung quyền STAFF hoặc UI Staff cho check-in.
 
 `POST /api/v1/bookings/management/tickets/check-in` nhận body qrPayload như
 lookup. Cả Gateway và Booking dùng rule ADMIN hiện có. Response ApiResponse,
@@ -319,7 +257,7 @@ và khóa booking chống phát hành trùng, kể cả replay với eventId kh�
 
 Phát hành là bất đồng bộ sau xác nhận; không khẳng định Inventory consumer đã
 hoàn tất BOOKED chỉ vì vé đã phát hành. Luồng compensation/race của Inventory
-vẫn cần kiểm chứng. Không có check-in hoặc gửi email trong bước này.
+vẫn cần kiểm chứng. Phát hành vé không tự check-in hoặc gửi email; check-in là thao tác ADMIN riêng.
 
 ## Tra cứu QR chỉ đọc dành cho ADMIN
 
@@ -333,8 +271,8 @@ Response ApiResponse/no-store có ticketId, bookingId, showtimeId, seatNumber,
 capacity, ticketStatus, bookingStatus, showtimeEndsAt nullable. Không trả lại
 token/QR hoặc dữ liệu cá nhân. LookupRequest.toString che QR. Không log payload.
 Tra cứu không ghi DB, không consume vé, không tự đổi ISSUED hay trả cờ cho phép
-vào rạp. Caller phải hiểu đây là đối chiếu dữ liệu; check-in/quyền Staff/thời
-gian chấp nhận và hết hiệu lực chưa được triển khai. Index qr_token từ V9 được
+vào rạp. Caller phải hiểu đây là đối chiếu dữ liệu; check-in ADMIN và cửa sổ
+chấp nhận đã được mô tả ở trên. Lookup từng vé không mở quyền check-in cho Staff. Index qr_token từ V9 được
 dùng lại, không thêm migration trong bước lookup. Chưa sửa FE hoặc xác minh
 runtime quyền/lookup; không chạy test.
 
@@ -345,6 +283,11 @@ Gateway và Booking đều áp dụng role ADMIN từ rule management hiện có
 Mặc định dryRun=true, chỉ kiểm tra snapshot/type và đếm thiếu, không sinh QR
 hay ghi vé. dryRun=false tạo các vé còn thiếu trong một transaction. Chỉ chấp
 nhận CONFIRMED; không hủy, thu tiền, đổi ghế hoặc đổi ID/QR của vé đã có.
+
+Phát hành và khôi phục kiểm tra tập vé hiện có khớp booking, suất chiếu,
+số ghế và capacity trước khi cấp thêm. Snapshot thiếu, vé lệch hoặc tham chiếu
+trùng bị chặn bằng BOOKING_RESERVATION_RESULT_MISMATCH. Không tự sửa vé đã có
+hoặc đổi trạng thái USED; dry-run áp dụng cùng kiểm tra nhưng không tạo vé.
 
 Response ApiResponse có bookingId, dryRun, expectedTickets, existingTickets,
 createdTickets, wouldCreateTickets. Không trả QR qua thao tác ADMIN này. Actor
@@ -395,27 +338,7 @@ API tự động theo lô hoặc bảo đảm mọi đơn cũ được phát hà
 thao tác khôi phục từng booking mô tả trên. Không sửa processed_events bằng SQL
 để giả lập replay. Kafka retention/DLT cần kiểm tra khi triển khai.
 
-## Bước check-in đang chờ quyết định
-
-Source hiện chỉ có ISSUED và lookup chỉ đọc. Trước khi thêm thao tác consume vé
-cần chốt: ghế đôi dùng một lượt cho cả cặp hay hai lượt riêng, cùng cửa sổ thời
-gian được vào rạp. Nếu cửa sổ phụ thuộc startsAt, snapshot hiện chỉ có endsAt
-là chưa đủ; không suy giờ bắt đầu từ duration hoặc giờ FE gửi.
-
-Thiết kế cần bảo toàn: nhận QR qua body, kiểm tra booking CONFIRMED và lịch có
-thẩm quyền; khóa theo thứ tự booking rồi ticket thống nhất với issuance/recovery.
-Trong một transaction cập nhật trạng thái/lượt dùng và lưu thời điểm/actor.
-Quét đồng thời không được chấp nhận vượt capacity; retry không tạo lượt vào
-thứ hai. Cần migration mới sau V10 cho trạng thái/audit check-in, không sửa V9.
-Khởi đầu chỉ dùng quyền quản trị hiện có; không tự mở rộng quyền STAFF hoặc
-UI Staff chỉ vì role STAFF đã có trong User Service. Các điểm này là thiết kế
-chờ quyết định, chưa có API check-in hay thay đổi quyền ở runtime.
-
 ## Trạng thái kiểm chứng
-
-Maven offline compile Booking cùng các module phụ thuộc với `-DskipTests` đã
-BUILD SUCCESS. Lần chạy sandbox gặp AccessDeniedException với JAR cache;
-chạy ngoài sandbox sau phê duyệt đã thành công. Không đổi dependency/cache.
 
 Chưa chạy migration, test, phát hành trên DB, kiểm tra owner/cạnh tranh/Kafka
 hoặc sửa FE. Các bước thủ công cần môi trường phù hợp: một ghế một vé, COUPLE

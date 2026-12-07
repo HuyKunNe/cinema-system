@@ -186,8 +186,8 @@ Every implementation round must satisfy all applicable requirements below.
 The following files are updated when affected:
 
 - `README.md`
-- `docs/00_PROJECT_CONTEXT.md`
-- `docs/01_AI_CONTEXT.md`
+- `README.md`
+- `AGENTS.md`
 - `docs/02_ARCHITECTURE.md`
 - `docs/03_TECHNOLOGY_STACK.md`
 - `docs/04_MODULES.md`
@@ -2390,7 +2390,7 @@ When a round changes state:
 2. Record evidence from tests and the full build.
 3. Update the status in this file.
 4. Update `docs/11_CHANGELOG.md`.
-5. Synchronize `README.md`, `docs/00_PROJECT_CONTEXT.md` and `docs/01_AI_CONTEXT.md`.
+5. Synchronize `README.md`, `README.md` and `AGENTS.md`.
 6. Update architecture, database, event, security, Outbox, sequence and deployment documents when affected.
 7. Add or update an ADR when an architectural decision changes.
 8. Commit the documentation with the implementation or stabilization work it describes.

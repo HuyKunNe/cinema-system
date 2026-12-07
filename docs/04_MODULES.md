@@ -455,8 +455,9 @@ Completed R25 baseline includes:
 - secure, hashed, expiring, revocable and single-use email-verification tokens;
 - separate Authorization Server and application security filter chains;
 - externalized canonical issuer settings and OpenID Connect enablement;
-- Flyway V1–V11 covering identity, OAuth2 authorization, refresh history,
-  revocation auditing, and general security auditing;
+- Flyway V1 baseline covering identity, OAuth2 authorization, refresh history
+  and auditing; V2 seeds authorities, V3 adds external identities/pending
+  registration, and V4 adds Staff cinema assignments;
 - controlled public PKCE and confidential service-client registration;
 - encoded client secrets, exact redirect URI validation and client-specific
   token lifetime policy;
@@ -556,8 +557,8 @@ mvn clean verify
 # Related Documentation
 
 ```text
-docs/00_PROJECT_CONTEXT.md
-docs/01_AI_CONTEXT.md
+README.md
+AGENTS.md
 docs/02_ARCHITECTURE.md
 docs/08_SECURITY.md
 docs/10_ROADMAP.md

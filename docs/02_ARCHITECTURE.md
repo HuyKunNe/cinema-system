@@ -122,7 +122,7 @@ Infrastructure components:
 | Elasticsearch    | Search capabilities where required                    |
 | MinIO            | Object and file storage                               |
 | OpenTelemetry    | Distributed tracing                                   |
-| Docker Compose   | Local infrastructure orchestration                    |
+| Docker Compose   | Deployment option not yet selected                    |
 
 ---
 
@@ -906,8 +906,9 @@ database.
 
 Each state change is performed through local transactions and events.
 
-R26 stops after Booking persists and publishes `payment-requested`. Payment
-execution and both result branches below are not yet implemented.
+Booking publishes `payment-requested`; Payment provider execution and terminal
+result handling are implemented. The concrete provider adapter remains MOCK;
+production MoMo/VNPay adapters are not implemented.
 
 R27 separates Payment event consumption from external provider I/O. The
 consumer commits the Payment attempt, processed-event marker, and stable
@@ -1511,7 +1512,8 @@ running.
 
 # Local Development
 
-Docker Compose provides local infrastructure.
+Local infrastructure must be provisioned separately. Docker Compose has not
+been selected as the deployment model; see [Deployment Guide](14_DEPLOYMENT.md).
 
 Typical startup order:
 
@@ -1703,8 +1705,8 @@ when it explicitly states that Booking Service must not access that table.
 See:
 
 ```text
-docs/00_PROJECT_CONTEXT.md
-docs/01_AI_CONTEXT.md
+README.md
+AGENTS.md
 docs/03_TECHNOLOGY_STACK.md
 docs/04_MODULES.md
 docs/05_CODING_CONVENTIONS.md

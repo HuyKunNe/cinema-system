@@ -72,16 +72,17 @@ Contract mới nhất nằm đầu [tài liệu vé](29_BOOKING_TICKETS.md).
 **Triển khai source ngày 2026-11-17:** một vé mỗi booking-seat, COUPLE một vé
 capacity=2. V9 thêm bảng vé; consumer booking-confirmed phát hành bất đồng bộ
 và chống trùng theo seat. API owner đọc QR opaque đã lưu. Chi tiết tại
-[contract vé](29_BOOKING_TICKETS.md). Chưa có check-in, gửi vé, expiry/void
-workflow hoặc backfill bảo đảm mọi booking lịch sử; chưa đóng U04.
+[contract vé](29_BOOKING_TICKETS.md). Check-in ADMIN và recovery đã có; gửi vé,
+expiry/void workflow và kiểm chứng đầy đủ dữ liệu lịch sử vẫn còn mở.
 
 - **Màn hình:** result thành công, vé điện tử, in vé và Vé của tôi.
-- **Hiện tại:** booking CONFIRMED đã có ghế/giá, nhưng public response chưa có
-  mã vé/QR hay trạng thái sử dụng. FE đang hiển thị mã đơn, không giả QR.
-- **Cần BE cung cấp:** định danh vé, nội dung QR hợp lệ hoặc tài nguyên QR do
-  hệ thống cung cấp, liên hệ với booking/ghế và trạng thái phát hành/sử dụng.
-- **Cần chốt:** một vé theo đơn hay theo đơn vị ghế; ghế đôi; điều kiện phát
-  hành; trạng thái hủy/hết hiệu lực; dữ liệu nào được đưa vào QR.
+- **Hiện tại:** owner API trả vé/QR opaque và trạng thái đã lưu; phát hành bất
+  đồng bộ nên CONFIRMED không tự có nghĩa đã đủ vé. QR pickup cấp booking là
+  credential riêng, không thay QR từng vé.
+- **Đã chốt:** một vé cho mỗi đơn vị ghế; COUPLE có capacity=2 và check-in một
+  lần cho cả hai người. Cửa sổ check-in từ 30 phút trước đến 15 phút sau startsAt.
+- **Còn thiếu/cần chốt:** gửi vé, trạng thái hủy/hết hiệu lực và vận hành lịch sử;
+  không coi simulator là máy in vật lý.
 - **Hoàn tất khi:** chỉ vé hợp lệ được phát hành sau xác nhận nghiệp vụ; đọc lại
   không phát hành trùng; QR và trạng thái hiển thị khớp cơ chế kiểm soát vé thật.
   Phần quét/check-in cần phối hợp riêng với BE/Staff, không tự mở rộng UI Staff.
@@ -101,13 +102,6 @@ workflow hoặc backfill bảo đảm mọi booking lịch sử; chưa đóng U0
 
 ### BE-U06 — Bộ lọc cho các tab Vé của tôi
 
-**Quan sát local chỉ đọc:** DB hiện áp dụng V1–V7, chưa có constraint V8;
-OpenAPI port 8084 đã có period và API backfill. Còn 13 booking thiếu endsAt,
-trong đó 5 CONFIRMED nên không thuộc hai tab thời gian cho đến khi backfill.
-Không coi đây là lỗi phân loại bằng ngày hiện tại của FE. Chưa gọi preview/
-apply có xác thực hoặc xác minh count/content theo tài khoản. Số liệu có thể
-thay đổi sau thời điểm rà soát; không chạy test hay ghi DB trong bước này.
-
 **Bảo toàn audit:** migration V8 ràng buộc nguồn/thời điểm/actor khớp với giờ
 kết thúc bằng MySQL CHECK; không sửa V6/V7. Có SQL chỉ đọc kiểm tra row không
 nhất quán và hướng dẫn rollback constraint trong tài liệu backfill. Chưa chạy
@@ -117,26 +111,8 @@ migration hoặc kiểm chứng constraint trên DB; không đánh dấu U06 ho�
 Inventory cho booking còn null, lưu nguồn/thời điểm/admin bằng V7; API ADMIN
 có dry-run mặc định, cursor, giới hạn lô và khóa kiểm tra trước khi ghi.
 Chi tiết contract/rollout tại [hướng dẫn backfill](28_BOOKING_SHOWTIME_END_BACKFILL.md).
-Chưa chạy migration, apply backfill hay kiểm chứng runtime; kế hoạch chờ duyệt
-bên dưới là lịch sử, phương án 1 đã được chủ dự án chọn.
-
-**Kế hoạch backfill cần duyệt:** dữ liệu lịch sử thiếu showtimeEndsAt không thể
-khôi phục giờ kết thúc lúc mua chỉ từ `expiresAt` hoặc thời điểm thanh toán.
-Inventory GET showtime chỉ cung cấp lịch hiện tại. Vì vậy chưa tự backfill bằng
-giá trị này như thể đó là snapshot lịch sử. Hai phương án:
-
-1. Cho phép dùng endsAt hiện tại từ API Inventory để phân loại booking cũ,
-   đồng thời ghi nhận nguồn là lịch hiện tại, không khẳng định lịch lúc mua.
-2. Giữ null cho tới khi có nguồn lịch sử được xác minh; booking vẫn đọc được
-   trong danh sách không period nhưng không xuất hiện ở UPCOMING/PAST.
-
-Nếu chọn phương án 1, triển khai công cụ/service theo lô có dry-run, phân trang
-bằng cursor, đọc Inventory ngoài transaction Booking, kiểm tra showtimeId và
-thời gian hợp lệ. Khi ghi, khóa lại Booking, chỉ cập nhật nếu giá trị vẫn null;
-không đổi status, tiền, ghế hoặc ghi đè snapshot nhận từ event v2. Retry không
-được ghi đè; lỗi/404 từng suất được báo cáo và không chặn toàn bộ lô. Không
-query trực tiếp DB Inventory. Cần lưu dấu nguồn/thời điểm backfill nếu nghiệp
-vụ duyệt sử dụng lịch hiện tại; schema nguồn dữ liệu chưa được triển khai.
+Cần xác minh migration, kết quả backfill và count/content theo từng tài khoản
+trên môi trường bàn giao; không suy trạng thái dữ liệu từ tài liệu này.
 
 **Rà soát lịch/đồng hồ:** API sửa suất hiện chỉ cho đổi lịch ở SCHEDULED
 (`ShowtimeServiceImpl.update`). Bộ lọc period dùng bean `systemClock` của
@@ -296,8 +272,8 @@ Các đường dẫn dưới đây tính từ root BE, trừ những dòng ghi r
 | Mục        | Bằng chứng đã đối chiếu                                                                                                                                                                           | Kết luận và phụ thuộc                                                                                                                                                |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | U01–U03    | `services/booking-service/src/main/java/com/cinema/booking/dto/request/CreateBookingRequest.java`, `dto/response/BookingResponse.java` cùng package gốc; danh sách controller trong các service   | Request có ghế, giá so sánh và provider; chưa có dòng sản phẩm, giảm giá hay snapshot người nhận. Service sở hữu sản phẩm/ưu đãi cần được quyết định trước.          |
-| U04        | `services/booking-service/src/main/java/com/cinema/booking/event/DefaultBookingConfirmedOutboxFactory.java`, `dto/response/BookingResponse.java`                                                  | Có event xác nhận đơn; chưa có public contract phát hành/đọc/check-in vé. Không đồng nhất `CONFIRMED` với vé QR đã phát hành.                                        |
-| U05–U06    | `services/booking-service/src/main/java/com/cinema/booking/controller/BookingController.java`                                                                                                     | Tạo/đọc/hủy dùng `CurrentUser.id()`; list hiện chỉ nhận page/size. Bộ lọc phải áp dụng trước pagination.                                                             |
+| U04        | `services/booking-service/src/main/java/com/cinema/booking/event/DefaultBookingConfirmedOutboxFactory.java`, `dto/response/BookingResponse.java`                                                  | Đã có issuance, owner ticket read, ADMIN lookup/check-in/recovery và pickup/simulator. `CONFIRMED` không đồng nghĩa đã phát hành đủ vé.                              |
+| U05–U06    | `services/booking-service/src/main/java/com/cinema/booking/controller/BookingController.java`                                                                                                     | Tạo/đọc/hủy dùng `CurrentUser.id()`; list hỗ trợ page/size, nhiều status và period UPCOMING/PAST theo showtimeEndsAt.                                                |
 | U07–U08    | `services/user-service/src/main/java/com/cinema/user/controller/CurrentUserController.java`, `AuthenticationRegistrationController.java`                                                          | Đã có profile, đổi mật khẩu, đăng ký và xác minh email; chưa có controller phục hồi/resend hoặc membership. Google Login không thay thế phục hồi tài khoản mật khẩu. |
 | U09        | Danh sách controller trong `services`; `docs/BE_ROADMAP.md` P6.3                                                                                                                                  | Chưa có public support intake; Notification R28 đang hoãn, không tự mở service gửi vé/thông báo.                                                                     |
 | U10        | `services/payment-service/src/main/java/com/cinema/payment/provider/mock/MockPaymentProvider.java`, `config/PaymentOutboxConfiguration.java`, `controller/CustomerPaymentCheckoutController.java` | MOCK và nền tảng Outbox/checkout đã có; nhà cung cấp thật và chính sách đơn đã đóng còn mở.                                                                          |

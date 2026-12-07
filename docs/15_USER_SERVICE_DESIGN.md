@@ -196,25 +196,33 @@ Responsibilities:
 OIDC is enabled explicitly. Protocol endpoints use Spring Authorization Server
 conventions rather than custom token endpoints.
 
-### 7.2 Application chain
+### 7.2 Bearer account API chain
 
-The second chain applies to login, registration, profile, account and
-administrative APIs.
+The second chain handles Bearer requests to the supported account APIs. It is
+stateless, disables CSRF for that chain and validates issuer, JWK, audience and
+subject. Profile APIs use the authenticated principal; account status operations
+require user:manage, and Staff administration requires ADMIN.
+
+### 7.3 Application chain
+
+The third chain handles browser login and session-based requests, with CSRF
+protection and optional Google OAuth2 login. Session fallback remains available
+for account APIs.
 
 Initial policy:
 
-| Endpoint group                          | Access                                               |
-| --------------------------------------- | ---------------------------------------------------- |
-| Provider metadata and JWK Set           | Public                                               |
-| Login UI required by authorization flow | Public entry; authenticated session after login      |
-| Registration                            | Public with abuse controls                           |
-| Email verification                      | Public one-time-token operation                      |
-| Password recovery request               | Public, non-enumerating response                     |
-| Password reset                          | Public one-time-token operation                      |
-| Current-user profile                    | Authenticated user                                   |
-| Password change                         | Authenticated user with recent-authentication policy |
-| User administration                     | `user:manage` plus privileged-operation policy       |
-| Client administration                   | Restricted privileged administrator                  |
+| Endpoint group                          | Access                                              |
+| --------------------------------------- | --------------------------------------------------- |
+| Provider metadata and JWK Set           | Public                                              |
+| Login UI required by authorization flow | Public entry; authenticated session after login     |
+| Registration                            | Public with abuse controls                          |
+| Email verification                      | Public one-time-token operation                     |
+| Password recovery request               | Planned; no current HTTP controller                 |
+| Password reset                          | Planned; no current HTTP controller                 |
+| Current-user profile                    | Authenticated user                                  |
+| Password change                         | Authenticated owner; current password required      |
+| User administration                     | Account status: `user:manage`; Staff: ADMIN         |
+| Client administration                   | Restricted provisioning; no current HTTP controller |
 
 CSRF protection remains enabled for browser session endpoints. Disabling CSRF
 globally is prohibited. CORS uses an explicit environment-specific allowlist.
@@ -507,19 +515,23 @@ The User Service database is `cinema_user_db`.
 
 ### 14.1 Domain tables
 
-| Table                   | Purpose                                |
-| ----------------------- | -------------------------------------- |
-| `users`                 | Account identity and status            |
-| `user_profiles`         | Non-credential profile data            |
-| `user_credentials`      | Password hash and credential metadata  |
-| `roles`                 | Coarse-grained roles                   |
-| `permissions`           | Fine-grained permissions               |
-| `user_roles`            | User-role assignments                  |
-| `role_permissions`      | Role-permission assignments            |
-| `verification_tokens`   | Hashed, expiring verification tokens   |
-| `password_reset_tokens` | Hashed, expiring reset tokens          |
-| `user_mfa_methods`      | Future MFA enrollment metadata         |
-| `security_audit_events` | Append-oriented security audit records |
+| Table                        | Purpose                                 |
+| ---------------------------- | --------------------------------------- |
+| `users`                      | Account identity and status             |
+| `user_profiles`              | Non-credential profile data             |
+| `user_credentials`           | Password hash and credential metadata   |
+| `roles`                      | Coarse-grained roles                    |
+| `permissions`                | Fine-grained permissions                |
+| `user_roles`                 | User-role assignments                   |
+| `role_permissions`           | Role-permission assignments             |
+| `email_verification_tokens`  | Hashed, expiring verification tokens    |
+| `pending_user_registrations` | Registration intent before verification |
+| `user_external_identities`   | External issuer/subject mappings        |
+| `staff_cinema_assignments`   | Staff assignment to one cinema          |
+| `security_audit_events`      | Append-oriented security audit records  |
+
+Password-reset token and MFA enrollment persistence remain planned; they
+are not tables in the current migration files.
 
 ### 14.2 Authorization Server tables
 

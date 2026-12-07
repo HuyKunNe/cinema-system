@@ -1,46 +1,13 @@
 # Backend Roadmap — Cinema Booking System
 
-**Cập nhật theo trạng thái repo đến:** 2026-11-12
 **Repository:** https://github.com/HuyKunNe/cinema-system  
 **Phạm vi:** Backend phục vụ Admin FE và User FE; không bao gồm triển khai Notification Service R28 đang được hoãn.
 
 ## Cách đọc trạng thái
 
-**Rà soát ngày 2026-11-26:** User/Movie/Inventory/Booking/Payment có code runtime;
-Notification vẫn Deferred. Payment hiện chỉ có adapter MOCK; enum lựa chọn
-VNPAY/MOMO không đồng nghĩa đã tích hợp hai provider thật. In vé hiện chỉ có
-simulator bật theo cấu hình, chưa có adapter máy in vật lý.
-
-**P0.3 — DONE IN SOURCE, VERIFY runtime:** plugin Spring Boot hiện có sinh
-build-info cho tám ứng dụng khi generate-resources; `/actuator/info` có thể trả
-revision/sourceState sau khi load bản build mới. Hai giá trị mặc định unknown,
-chỉ được đóng dấu qua Maven properties; xem README. Không tự khởi động lại
-service, không đóng cổng xác minh contract hoặc P0.2 chỉ nhờ build metadata.
-
-**Quan sát local chỉ đọc ngày 2026-11-17:** Movie health trả UP; GET catalog
-status UPCOMING có totalElements=0, NOW_SHOWING có totalElements=13. Không có
-UPCOMING quá ngày trong kết quả tại thời điểm đọc. Đây không chứng minh cron
-hoặc startup job đã thực thi (không đối chiếu log scheduler hay tạo dữ liệu
-kiểm chứng). Không sửa phim/DB và không chạy test. Giữ tiêu chí xác minh 00:00
-runtime mở; không tự đánh dấu lifecycle hoàn tất.
-
-**Kiểm tra ngày 2026-11-17:** compile Movie Service cùng các module phụ thuộc
-đã thành công với Maven offline `-DskipTests`. Không đổi dependency hoặc sửa
-cache. Tác vụ release lifecycle vẫn ở DONE IN SOURCE; chưa khởi động service,
-chưa xác minh chuyển status trên DB lúc startup/00:00 và không chạy test.
-
-**Bổ sung ngày 2026-11-17 — DONE IN SOURCE:** Movie Service chạy cron
-`0 0 0 * * *` theo `Asia/Ho_Chi_Minh`, chuyển UPCOMING có releaseDate không null
-và <= ngày chạy sang NOW_SHOWING. `MOVIE_RELEASE_LIFECYCLE_ENABLED` mặc định
-true; `MOVIE_RELEASE_LIFECYCLE_ZONE` đổi múi giờ nếu cần. Cập nhật có điều kiện
-trong một transaction, ghi updatedAt và tăng version, chạy lại không chuyển
-phim đã NOW_SHOWING/ENDED/INACTIVE. Không thay API, Kafka hoặc migration MySQL.
-Nếu service tắt lúc nửa đêm, lần chạy nửa đêm tiếp theo lấy cả phim quá ngày;
-bổ sung rà bù ở ApplicationReadyEvent (mặc định bật qua
-`MOVIE_RELEASE_SYNCHRONIZE_ON_STARTUP=true`). Dùng cùng điều kiện và múi giờ
-với cron; lỗi rà bù được ghi log, không đánh sập service, lần cron tiếp theo
-vẫn chạy. Tắt release-lifecycle sẽ tắt cả cron và rà bù. Chưa xác minh cron/DB
-runtime, không chạy test.
+User/Movie/Inventory/Booking/Payment có code runtime; Notification vẫn Deferred.
+Payment chỉ có adapter MOCK; VNPAY/MOMO chưa phải tích hợp provider thật.
+In vé hiện có simulator theo cấu hình, chưa có adapter máy in vật lý.
 
 - **DONE IN SOURCE:** code hoặc thay đổi đã có trong repository; chưa tự khẳng định đã qua kiểm chứng runtime.
 - **VERIFY:** cần đối chiếu source, migration, OpenAPI và các kiểm tra được duyệt trước khi đóng.
@@ -75,20 +42,6 @@ Roadmap này không thay thế `docs/10_ROADMAP.md`. P0.1 đã đồng bộ tr�
 
 **Trạng thái:** IN PROGRESS / VERIFY — đã bổ sung test MySQL cho hai thứ tự cạnh tranh confirmation–lifecycle và hold đổi chủ sau bước lấy ID, test repository cho truy vấn ID/khóa, và retry cùng event sau rollback. Source test đã biên dịch với `-DskipTests test-compile`; test chưa chạy, chưa có bằng chứng concurrency/rollback runtime, và chưa đóng P0.2. Code nghiệp vụ, API và migration giữ nguyên.
 
-**Tiếp tục ngày 2026-11-11:** biên dịch reactor đến `inventory-service` bằng
-`-DskipTests test-compile`; BUILD SUCCESS, bao gồm nguồn kiểm thử Inventory.
-Test không được thực thi, không có kết nối hoặc ghi DB. Lượt này chỉ gỡ rủi ro
-compile trước khi chạy các cổng concurrency/rollback được nêu trong
-`docs/10_ROADMAP.md`; P0.2 vẫn VERIFY, không kết luận hành vi MySQL từ compile.
-
-**Tiếp tục ngày 2026-11-12:** thống nhất thứ tự truy vấn khóa ShowSeat theo ID tăng
-dần cho luồng giữ ghế/xác nhận booking với các luồng release lifecycle vốn đã khóa
-theo ID. Cập nhật assertion nguồn kiểm thử repository theo thứ tự ID. Maven compile
-được thử lại nhưng thất bại tại `maven-compiler-plugin` khi đọc
-`eureka-client-2.0.6.jar` từ cache cục bộ; chưa chạy test. Đây là hardening từ rà soát
-source, chưa chứng minh thứ tự lấy khóa hoặc race behavior trên MySQL. P0.2 vẫn VERIFY;
-các cổng concurrency, rollback và runtime còn mở.
-
 - Đọc phạm vi cụ thể của lifecycle-release lock hardening từ code và tài liệu hiện tại.
 - Hoàn tất các invariant cạnh tranh và rollback còn thiếu.
 - Chạy các kiểm tra tích hợp được BE roadmap yêu cầu sau khi chủ dự án cho phép.
@@ -98,130 +51,19 @@ các cổng concurrency, rollback và runtime còn mở.
 
 ### P0.3 — Chốt contract dùng chung cho FE
 
-**Ma trận giá ngày 2026-11-26 — DONE IN SOURCE / VERIFY:** thêm customizer theo
-mẫu hiện có cho các record ALWAYS TicketGroupResponse, CellResponse và Issue;
-đủ field required, cho phép null ở eligibilityDescription, amount, scope, cell
-đúng luồng render/validate. Không đổi JSON, tính giá, điều kiện publish, MySQL,
-quyền hoặc FE. Không thấy thêm tên DTO public trùng trong Inventory sau đổi tên
-quote nhóm. Source không thay thế xác minh OpenAPI runtime/client; P0.2/P0.3 mở.
+**Trạng thái:** IN PROGRESS / VERIFY. Contract nguồn, ví dụ tích hợp và
+metadata OpenAPI đã có; chưa đóng xác minh runtime hoặc đồng bộ client FE.
 
-**Tách schema quote ngày 2026-11-26 — DONE IN SOURCE / VERIFY:** đổi tên record
-con của response quote nhóm thành GroupedSeatQuote; GET vẫn dùng SeatQuote năm
-field, POST dùng GroupedSeatQuote chín field. Cập nhật tham chiếu Java của service
-và metadata required/nullable cho record nhóm ALWAYS. Không thêm DTO song song,
-annotation Swagger, endpoint hoặc thay JSON/tính giá/quyền/MySQL. Điểm trùng tên
-ghi ở lượt trước đã xử lý trong source; runtime Inventory chưa truy cập được,
-chưa generate client FE nên P0.2/P0.3 vẫn mở.
-
-**Bảng giá vé suất chiếu ngày 2026-11-26 — DONE IN SOURCE / VERIFY:** mở rộng
-customizer Showtime đang có cho hai record ALWAYS TicketGroupPrices và SeatFare,
-khai báo đủ field required; eligibilityDescription và price cho phép null đúng
-service hiện tại. Đi theo reference từ response thay vì đoán tên schema con.
-Không đổi tính giá, JSON, MySQL hoặc FE; Inventory OpenAPI chưa truy cập được.
-Rà soát còn thấy hai DTO quote cùng tên SeatQuote và client đang dùng chung model;
-cần xử lý định danh schema riêng trong lượt tiếp theo. P0.2/P0.3 vẫn mở.
-
-**Inventory suất chiếu ngày 2026-11-26 — DONE IN SOURCE / VERIFY:** đối chiếu
-DTO/mapper và migration hiện có, khai báo required + nullable cho screeningVersion,
-scheduling, pricingPolicyId, pricingPolicyVersionId; snapshot phiên bản chiếu
-ALWAYS có đủ bảy field, subtitleLanguage cho phép null. Thêm customizer theo mẫu
-Inventory hiện có, không đổi JSON, dữ liệu MySQL, controller hoặc FE. GET OpenAPI
-Inventory không truy cập được trong lượt này; chưa xác minh runtime hoặc generate
-client. Không đóng P0.2/P0.3; chi tiết ở docs/26_RUNTIME_CONTRACT_REVIEW.md.
-
-**Movie response ngày 2026-11-26 — DONE IN SOURCE / VERIFY:** GET OpenAPI hiện
-hành và FE client chỉ đọc đều chưa phản ánh null cho backdropUrl/ageRating,
-heroStartsAt/heroEndsAt và subtitleLanguage. Thêm customizer theo mẫu đang có,
-khai báo năm field required + nullable; screening-version ALWAYS khai báo đủ
-field bắt buộc. Không sửa DTO/controller, nghiệp vụ, MySQL hoặc FE. Giữ
-screeningVersions tùy chọn trong response phim. Chi tiết và trạng thái kiểm
-tra tại docs/26_RUNTIME_CONTRACT_REVIEW.md; chưa đóng P0.2/P0.3.
-
-**Đọc lại simulation — DONE IN SOURCE / VERIFY:** bổ sung GET trên cùng resource
-print-simulations có sẵn, dùng lại response và kiểm tra quyền/context/khóa booking
-của POST. Trả snapshot cũ, không chạy lại mô phỏng hoặc sửa vé; chưa có job trả
-404 BOOKING_PRINT_SIMULATION_NOT_FOUND. Thêm năm unit test source và biên dịch
--DskipTests test-compile thành công (17 module), không thực thi test. Controller
-vẫn phụ thuộc flag simulator; chưa bật để xác minh OpenAPI/HTTP runtime, không
-sửa FE hoặc MySQL. Giữ các cổng xác minh P0.2/P0.3 còn mở.
-
-**Owner pickup khi phụ thuộc lỗi — DONE IN SOURCE / VERIFY:** Booking đọc lại
-trạng thái và số vé dưới khóa khi Inventory không khả dụng. CONFIRMED còn thiếu
-vé trả WAITING_FOR_TICKETS với QR/hạn null; trạng thái đã đổi trả NOT_CONFIRMED;
-số lượng bằng/vượt hoặc không chứng minh được thiếu vẫn giữ 503. Không suy ra
-READY hoặc cấp pass khi chưa xác minh context. Thêm nguồn kiểm thử ba tình
-huống, biên dịch với -DskipTests test-compile thành công (17 module), chưa chạy
-test hay API ghi. Luồng lookup Staff/simulator và MySQL không đổi; các cổng
-runtime/concurrency P0.2/P0.3 vẫn mở.
-
-**Schema đọc booking/vé ngày 2026-11-20 — DONE IN SOURCE / VERIFY:** dùng lại
-Booking customizer để khai báo required + nullable cho 10 field có
-JsonInclude.ALWAYS trong BookingResponse, BookingSeatResponse, TicketResponse
-và LookupResponse. Không ép các field tùy chọn còn lại thành bắt buộc, không
-đổi JSON hoặc nghiệp vụ. Booking reactor -DskipTests compile thành công
-(17 module); GET spec sau compile vẫn metadata cũ, chờ Booking nạp lại.
-Không chạy test, migration, API ghi hoặc sửa FE; P0.2/P0.3 chưa đóng.
-
-**Tiếp tục schema User ngày 2026-11-20 — DONE IN SOURCE / VERIFY:** thêm
-customizer cho metadata password/writeOnly trên request tạo nhân viên, xác minh
-email và đổi mật khẩu; che toString của ConfirmEmailVerificationRequest.
-Giữ nguyên JSON đầu vào, validation, quyền và nghiệp vụ. User reactor compile
--DskipTests thành công (15 module), không chạy test. GET spec sau compile vẫn
-là metadata cũ, chờ User nạp lại; không tự restart service hoặc sửa file
-UserServiceApplication đang có thay đổi. Chưa đóng P0.3; chi tiết tại
-docs/26_RUNTIME_CONTRACT_REVIEW.md.
-
-**Tiếp tục ngày 2026-11-20 — source và schema runtime:** đọc OpenAPI năm service,
-không thấy operationId thiếu/trùng trong từng spec; Inventory batch đã có
-minItems=1. Booking pickup đang mô tả sai các field có thể null. Bổ sung
-BookingPickupOpenApiConfiguration theo mẫu customizer có sẵn của Inventory,
-không thêm annotation Swagger vào controller/DTO. GET spec sau biên dịch đã
-thấy expiresAt/qrPayload/totalGuests/checkedInAt/simulationBlockReason bắt buộc
-và cho phép null đúng contract JSON. Maven -DskipTests compile cho Booking và
-phụ thuộc thành công (17 module); không chạy test, migration hoặc API ghi.
-Chưa xác minh workflow xác thực, concurrency hoặc đồng bộ client FE; không đóng
-P0.2/P0.3. Bằng chứng chi tiết tại docs/26_RUNTIME_CONTRACT_REVIEW.md.
-
-**Đối chiếu runtime ngày 2026-11-11 từ `15fd453`:** đọc /v3/api-docs của năm
-service (Movie/User/Inventory/Booking/Payment), từng spec không có operationId
-thiếu/trùng. Inventory đã phát enum RETIRED nhưng batch vẫn khai báo minItems=0
-trái quy tắc tối thiểu một suất. Sửa @Size của DTO có sẵn thành min=1,
-max=MAX_SHOWTIMES, giữ validation/service guard và không thêm annotation Swagger.
-Compile thành công; process chưa reload, GET spec sau compile vẫn minItems=0.
-Không đóng xác minh runtime của thay đổi này. Actuator info không có build/git
-nên chưa chứng minh các process khớp commit checkout. GET public cinemas trả
-200; GET management showtimes và customer bookings thiếu auth trả 401. Chưa gửi
-API ghi dù đã được cho phép vì chưa có phiên xác thực dùng được và helper UI
-không kết nối. Không đọc/yêu cầu secret hoặc sửa FE. Bằng chứng và giới hạn tại
-[Runtime contract review](26_RUNTIME_CONTRACT_REVIEW.md); P0.2/P0.3 còn mở.
-
-**Tiếp tục contract batch:** bổ sung `POST /api/v1/showtimes/batch` vào bảng
-route dùng chung FE với response `201` dạng mảng có thứ tự, giới hạn 1–50 và
-permission `showtime:manage`; liên kết tới contract atomic/idempotent chi tiết
-tại `docs/24_SAME_DAY_SHOWTIME_BATCH.md`. Chỉ đồng bộ tài liệu cho API đang có;
-không đổi controller, OpenAPI annotation, DTO, quyền hoặc migration.
-
-**Điều chỉnh ngày 2026-11-10 theo yêu cầu chủ dự án:** bỏ annotation Swagger/OpenAPI
-trong controller; không bổ sung lại `@Operation`, `@ApiResponse` hoặc metadata tương
-đương tại controller. Springdoc tự suy ra operation; các tên explicit trong tài liệu
-review cũ là bằng chứng lịch sử. Cần đối chiếu spec export và tên client FE khi
-generate lại. Không thay đổi HTTP mapping, validation, security hoặc MySQL.
-
-**Tiếp tục từ `f2d950e` ngày 2026-11-10:** đổi tên 28 handler trong 13 controller
-Movie/Inventory sang đúng tên nghiệp vụ từng dùng làm explicit operationId; cả 28
-tên khớp các hàm trong generated FE client hiện có (chỉ đọc). Không thêm annotation.
-Rà soát tĩnh không thấy public method trùng tên giữa các REST controller hiện tại;
-giữ nguyên phần thân handler, mapping và validation. Đây là bằng chứng source,
-không thay thế kiểm chứng toàn runtime spec; P0.2/P0.3 vẫn mở.
-
-**Trạng thái:** IN PROGRESS / VERIFY — rà soát source tại `34fafae`, snapshot/client FE chỉ đọc; bổ sung [contract và ví dụ tích hợp](19_FE_API_CONTRACT.md) cho Admin movie/showtime, User quote/booking và Admin payment reads. Bổ sung OpenAPI response 409 đã có trong source của API tạo screening version; không đổi operationId, endpoint, payload hoặc quyền. Runtime OpenAPI, tính duy nhất operationId trên toàn spec và các luồng còn lại chưa xác minh. P0.2 tiếp tục chờ các cổng kiểm tra được chủ dự án cho phép; lượt P0.3 này không đóng P0.2.
-
-**Tiếp tục tại `4e58548`:** đã rà soát source và bổ sung [account/layout/pricing](20_FE_ACCOUNT_LAYOUT_PRICING_CONTRACT.md), đồng bộ tài liệu pricing vốn còn ghi implementation pending. Ghi nhận User API đang dùng session/CSRF, chưa có Resource Server chain cho Bearer trên các route account; đây là gap tích hợp cần chốt theo P5.1/P5.2. Không đổi security hoặc tự tạo API user search. Phần nguồn và ví dụ đã bổ sung; vẫn chờ runtime OpenAPI, operationId toàn spec và xác minh HTTP khi được phép. P0.3 chưa đóng.
-
-- Đối chiếu controller, DTO, entity, migration và runtime OpenAPI.
-- Giữ `operationId` duy nhất, có tên nghiệp vụ rõ ràng.
-- Ghi breaking changes, migration và thứ tự triển khai FE/API client.
-- Cung cấp ví dụ request/response cho từng luồng Admin và User cần dùng.
+- Nguồn chính: [FE API contract](19_FE_API_CONTRACT.md),
+  [account/layout/pricing](20_FE_ACCOUNT_LAYOUT_PRICING_CONTRACT.md) và
+  [vé, pickup, simulator](29_BOOKING_TICKETS.md).
+- Service customizer mô tả required/nullable, schema quote riêng cho GET/POST
+  và credential writeOnly; giữ JSON, validation và quyền của DTO/controller.
+- Đối chiếu OpenAPI của service đang chạy với source trước khi generate client.
+  Build metadata không thay thế xác minh hành vi hoặc đóng P0.2.
+- Kiểm tra operationId duy nhất, tên schema, response/error contract và các luồng
+  có xác thực; xác minh cả simulator khi bật cấu hình tương ứng.
+- Giữ các cổng concurrency/rollback của P0.2 mở đến khi có kết quả thực thi.
 
 ## P1 — Phiên bản chiếu và công nghệ trình chiếu
 

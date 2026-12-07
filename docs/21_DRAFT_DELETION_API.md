@@ -10,9 +10,9 @@ Both operations require `inventory:manage` at Inventory. Existing Gateway policy
 requires that authority for pricing and authentication for layout routes; Inventory
 independently enforces the layout authority. No new scope or role is introduced.
 
-| Operation | Route | Success |
-| --- | --- | --- |
-| `deleteRoomLayoutDraft` | `DELETE /api/v1/room-layouts/{layoutId}?expectedVersion={version}` | `204`, no body |
+| Operation                        | Route                                                                                                          | Success        |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------- |
+| `deleteRoomLayoutDraft`          | `DELETE /api/v1/room-layouts/{layoutId}?expectedVersion={version}`                                             | `204`, no body |
 | `deleteCinemaPricingPolicyDraft` | `DELETE /api/v1/cinemas/{cinemaId}/pricing-policies/{policyId}/versions/{versionId}?expectedVersion={version}` | `204`, no body |
 
 `expectedVersion` is a required, nonnegative integer query parameter. Use the
@@ -27,16 +27,16 @@ The pricing operation deletes the selected shared version for **all cinemas in
 its scope**. The URL's cinema must belong to that version and the policy/version
 IDs must match; it does not remove only one cinema from a pricing scope.
 
-| Condition | Result |
-| --- | --- |
-| No authentication / missing permission | `401` / `403` |
-| Missing, malformed or negative expectedVersion | `400` |
-| Missing resource, wrong pricing scope or already deleted draft | `404` |
-| Existing layout is not DRAFT | `409 INVENTORY_ROOM_LAYOUT_NOT_DRAFT` |
-| Existing pricing version is not DRAFT | `409 INVENTORY_PRICING_POLICY_NOT_DRAFT` |
-| Stale layout version | `409 INVENTORY_ROOM_LAYOUT_VERSION_CONFLICT` with `error.currentVersion` |
-| Stale pricing version | `409 INVENTORY_PRICING_POLICY_VERSION_CONFLICT` with `error.currentVersion` |
-| Showtime references the draft layout/version | `409 INVENTORY_ROOM_LAYOUT_IN_USE` / `INVENTORY_PRICING_POLICY_VERSION_IN_USE` |
+| Condition                                                      | Result                                                                         |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| No authentication / missing permission                         | `401` / `403`                                                                  |
+| Missing, malformed or negative expectedVersion                 | `400`                                                                          |
+| Missing resource, wrong pricing scope or already deleted draft | `404`                                                                          |
+| Existing layout is not DRAFT                                   | `409 INVENTORY_ROOM_LAYOUT_NOT_DRAFT`                                          |
+| Existing pricing version is not DRAFT                          | `409 INVENTORY_PRICING_POLICY_NOT_DRAFT`                                       |
+| Stale layout version                                           | `409 INVENTORY_ROOM_LAYOUT_VERSION_CONFLICT` with `error.currentVersion`       |
+| Stale pricing version                                          | `409 INVENTORY_PRICING_POLICY_VERSION_CONFLICT` with `error.currentVersion`    |
+| Showtime references the draft layout/version                   | `409 INVENTORY_ROOM_LAYOUT_IN_USE` / `INVENTORY_PRICING_POLICY_VERSION_IN_USE` |
 
 State validation precedes version validation. A published resource with an old
 token therefore remains a not-draft conflict. Never automatically retry deletion
@@ -102,18 +102,3 @@ and a fresh draft receives a higher revision. These checks have not been run.
 
 Service and MVC/security regression sources were added. They are not evidence of
 runtime correctness until executed; no tests or database commands were run.
-
-Compile-only verification completed successfully for Inventory and its reactor
-dependencies with the existing offline Maven cache:
-
-```powershell
-mvn -o "-Dmaven.repo.local=C:/Users/Administrator/.m2/repository" -pl services/inventory-service -am -DskipTests compile
-mvn -o "-Dmaven.repo.local=C:/Users/Administrator/.m2/repository" -pl services/inventory-service -am -DskipTests test-compile
-```
-
-Both commands returned BUILD SUCCESS. The second compiles test sources only;
-neither command invokes a test runner or starts the application/Flyway. The first
-sandboxed attempt was blocked by Java's access to a cached JAR; the successful
-commands ran with approved access. Static deletion-path checks and
-`git diff --check` also passed. HTTP, JPQL execution, migration and real concurrency
-behavior remain unverified.

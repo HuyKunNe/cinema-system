@@ -1,44 +1,5 @@
 # Backfill giờ kết thúc cho booking cũ
 
-Ngày triển khai source: 2026-11-16. Chưa chạy migration hoặc backfill runtime.
-
-## Quan sát local ngày 2026-11-16
-
-Sau lô apply đầu tiên do chủ dự án chạy qua Swagger, kiểm tra DB chỉ đọc xác
-nhận 10 booking có nguồn CURRENT_SCHEDULE_BACKFILL (2 CONFIRMED, 1 CANCELLED,
-3 EXPIRED, 4 PENDING), không row backfill nào thiếu giờ/thời điểm/actor. V8
-constraint hiện đã có trong DB. Còn 3 CONFIRMED thiếu endsAt, ngoài một CONFIRMED
-đã có snapshot RESERVATION_EVENT. Chưa hoàn tất toàn bộ backfill. Response lô
-đầu trả nextCursor `01a1d300-9007-7ed8-ae24-b6c3c4884070`; tiếp tục apply từ
-cursor này, rồi kiểm tra lại số row null và kết quả query period theo owner.
-Đây là quan sát tiếp theo, thay thế số liệu trước apply ở đoạn bên dưới.
-
-Rà soát chỉ đọc: OpenAPI Booking tại port 8084 có tham số period và endpoint
-backfill. Flyway DB local ghi nhận V1–V7 thành công; đủ bốn cột giờ kết thúc/
-provenance, chưa có constraint V8. Có 13 booking thiếu endsAt, gồm 5 CONFIRMED,
-1 CANCELLED, 3 EXPIRED và 4 PENDING; một CONFIRMED khác có nguồn RESERVATION_EVENT.
-Đây là số liệu tại thời điểm rà soát, không phải kết quả backfill hoặc xác nhận
-API phân trang/ownership. Không truy vấn dữ liệu cá nhân hoặc in secret.
-
-Bước triển khai còn lại: áp dụng V8 qua quy trình migration được duyệt; admin
-gọi preview, kiểm tra kết quả rồi apply từng lô và đi tiếp bằng nextCursor.
-Không lấy việc OpenAPI có endpoint làm bằng chứng endpoint ghi đã hoạt động.
-Lượt rà soát không chạy migration, preview/apply có xác thực hoặc ghi DB.
-
-## Quan sát local ngày 2026-11-16
-
-Rà soát chỉ đọc: OpenAPI Booking tại port 8084 có tham số period và endpoint
-backfill. Flyway DB local ghi nhận V1–V7 thành công; đủ bốn cột giờ kết thúc/
-provenance, chưa có constraint V8. Có 13 booking thiếu endsAt, gồm 5 CONFIRMED,
-1 CANCELLED, 3 EXPIRED và 4 PENDING; một CONFIRMED khác có nguồn RESERVATION_EVENT.
-Đây là số liệu tại thời điểm rà soát, không phải kết quả backfill hoặc xác nhận
-API phân trang/ownership. Không truy vấn dữ liệu cá nhân hoặc in secret.
-
-Bước triển khai còn lại: áp dụng V8 qua quy trình migration được duyệt; admin
-gọi preview, kiểm tra kết quả rồi apply từng lô và đi tiếp bằng nextCursor.
-Không lấy việc OpenAPI có endpoint làm bằng chứng endpoint ghi đã hoạt động.
-Lượt rà soát không chạy migration, preview/apply có xác thực hoặc ghi DB.
-
 Chủ dự án đã cho phép dùng `endsAt` hiện tại của Inventory để phân loại booking
 cũ. Giá trị này không chứng minh lịch tại thời điểm mua. Chỉ điền trường null;
 không đổi trạng thái, tiền, ghế hoặc dữ liệu lịch đã có.

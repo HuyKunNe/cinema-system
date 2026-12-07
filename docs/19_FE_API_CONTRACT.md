@@ -1,215 +1,65 @@
-# FE API contract — P0.3 source review
+# FE API contract
 
-**2026-11-20 stored simulation read — source addition:** when the simulator is
-enabled, `GET /api/v1/bookings/{bookingId}/print-simulations` returns the existing
-PrintSimulationResponse envelope without an Idempotency-Key or new job. Uses
-current account/cinema checks and requires CONFIRMED booking plus a usable
-showtime/cinema, matching existing replay policy. Missing job returns 404
-BOOKING_PRINT_SIMULATION_NOT_FOUND. Staff in the same permitted cinema may
-read the original creator/device/result snapshot. This is stored SIMULATION
-output, not current print eligibility or physical print confirmation. Both
-GET/POST remain conditional on BOOKING_PRINT_SIMULATOR_ENABLED. No FE/client
-files were changed; verify enabled runtime OpenAPI before client generation.
+This document describes integration contracts from the service controllers,
+DTOs, validation and security configuration. Export runtime OpenAPI before
+regenerating clients; this reference does not certify runtime acceptance.
+Springdoc infers operations from handler names. Service customizers supply
+required/nullable and credential metadata without controller/DTO Swagger annotations.
 
-**2026-11-20 owner pickup availability:** during Inventory unavailability,
-owner pickup-pass can return the existing WAITING_FOR_TICKETS state when
-Booking proves local issuance is incomplete. expiresAt and qrPayload are null;
-do not infer a valid pass or deadline. A status change found under lock returns
-NOT_CONFIRMED with current bookingStatus. Matching counts/ambiguous state still
-return 503, and no READY response is allowed without live context. Request/DTO
-shape, staff lookup, simulator guards and schema enums are unchanged.
+## Related contracts
 
-**2026-11-20 Booking read schemas — source correction, reload pending:** the
-existing Booking customizer now describes ten explicitly ALWAYS-included
-nullable fields on BookingResponse, BookingSeatResponse, TicketResponse and
-LookupResponse. They are required properties accepting null; other fields
-remain unchanged, including optional payment details on pending orders.
-The post-compile running spec still had the old metadata. Verify after Booking
-reload before client generation; no FE or generated client files were edited.
-The exact field list and evidence are in docs/26_RUNTIME_CONTRACT_REVIEW.md.
+- [Account, layout and pricing](20_FE_ACCOUNT_LAYOUT_PRICING_CONTRACT.md).
+- [Showtime management](22_SHOWTIME_MANAGEMENT_API.md).
+- [Atomic showtime batches](24_SAME_DAY_SHOWTIME_BATCH.md).
+- [Booking end-time backfill](28_BOOKING_SHOWTIME_END_BACKFILL.md).
+- [Tickets, booking pickup and print simulator](29_BOOKING_TICKETS.md).
 
-**2026-11-20 User credentials — source correction, reload pending:** four
-password properties in staff creation, email confirmation and password change
-now receive OpenAPI format=password/writeOnly=true through a service customizer.
-Email confirmation token receives writeOnly=true. Runtime User spec still had
-the old metadata after compilation; verify after its normal restart before
-client generation. Required fields, bounds, JSON input serialization and HTTP
-behavior remain unchanged. Do not interpret writeOnly metadata as password
-policy or as permission to include credential values in logs/examples.
+## Booking history filters
 
-**2026-11-20 runtime nullability correction:** the running Booking OpenAPI 3.1
-now marks pickup-pass expiresAt/qrPayload, lookup totalGuests, nested ticket
-checkedInAt, and printing simulationBlockReason required and nullable, matching
-the existing JsonInclude.ALWAYS responses. Uses a service OpenApiCustomizer,
-following Inventory's existing pattern; no Swagger annotations or JSON behavior
-changed. Regenerated client types should preserve null separately from omitted
-properties. No FE/client files were modified. Runtime evidence and remaining
-verification limits are in docs/26_RUNTIME_CONTRACT_REVIEW.md.
+`GET /api/v1/bookings` applies authenticated ownership and optional repeated
+`status` values before pagination, including the total count. Statuses combine
+with OR; duplicates are deduplicated. Omitted or empty lists preserve the
+unfiltered owner list. Invalid enum values and null elements are rejected.
 
-**2026-11-20 pickup source addition:** Booking now defines owner
-`GET /api/v1/bookings/{bookingId}/pickup-pass` and scoped Staff/Admin
-`POST /api/v1/bookings/pickups/lookup`. These use a distinct booking QR,
-full UUID references, explicit issuance readiness/expiry, and separate
-simulation versus physical printing capabilities. Owner pass GET lazily
-persists a credential only when eligible; lookup does not check in or print.
-See docs/29_BOOKING_TICKETS.md for statuses, fields, migration V13 and policy.
-No FE edits or generated-client update were made. Runtime OpenAPI has not
-been exported; compare the actual schema before generating or consuming it.
+Example: `?status=PENDING&status=RESERVED&page=0&size=10`.
+Reset page when filters change and include the normalized status list in the
+query cache key; do not filter a returned page to simulate totals.
 
-**2026-11-10 update:** Swagger/OpenAPI annotations have been removed from BE
-controllers at the owner's request. Explicit operation IDs, response descriptions,
-tags and security metadata listed below are historical source-review evidence.
-Springdoc now infers controller operations without those overrides. Before
-regenerating FE clients, compare the exported specification and generated names;
-HTTP mappings, payloads, runtime authorization and response handling are unchanged.
+Optional `period=UPCOMING|PAST` requires CONFIRMED and non-null showtimeEndsAt.
+UPCOMING uses end > server UTC cutoff; PAST uses end <= cutoff, including equality.
+One cutoff is used for content and count. A status filter intersects CONFIRMED.
+Unknown end times remain accessible without period filtering. Include period
+in the query cache key. Reservation snapshots are populated by seat-reserved v2;
+Booking accepts v1/v2, and old v1 bookings may retain null. Later schedule changes
+are not propagated by that event; use the documented backfill for missing history.
 
-The same cleanup removes model/DTO `@Schema` annotations, including nested records.
-Explicit schema names, required/nullable overrides, descriptions and examples may
-therefore differ in the next export. Jackson and validation annotations remain;
-runtime JSON and validation rules have not been changed by this cleanup.
+## Nullable fields and credentials
 
-**Handler-name continuation from `f2d950e`:** Renamed 28 Movie/Inventory handler
-methods to the operation names previously supplied by annotations. All 28 names
-match existing generated FE functions. Generic methods such as `get`, `replace`,
-`createDraft` and `publish` now carry business names such as `getPricingFareMatrix`,
-`replacePricingPolicyConfiguration`, `createRoomLayoutDraft` and `publishRoomLayout`.
-No Swagger annotations were restored. Static inspection found no duplicate public
-method names across current service REST controllers; handler bodies and all other
-Java bytes in the changed files are preserved. This supports Springdoc's default
-method-name inference but does not certify runtime operation IDs, schema naming,
-or FE regeneration. Existing response/schema metadata warnings above still apply.
+These properties are required in JSON while accepting null; generated client
+types must distinguish null from omission:
 
-Reviewed against BE `main` at `34fafae` on 2026-11-06, plus the P0.3 OpenAPI
-metadata change described below. This is a source-based integration reference,
-not an exported OpenAPI specification or a runtime acceptance result.
+| Response                                 | Required nullable properties                                           |
+| ---------------------------------------- | ---------------------------------------------------------------------- |
+| BookingResponse                          | showtimeEndsAt, seatCount, capacity                                    |
+| BookingSeatResponse                      | requestedTicketGroupId, ticketGroupId, ticketGroupName, capacity, unit |
+| TicketResponse and ticket LookupResponse | checkedInAt                                                            |
+| BookingPickupPassResponse                | expiresAt, qrPayload                                                   |
+| BookingPickupLookupResponse              | totalGuests; nested ticket checkedInAt; printing simulationBlockReason |
 
-The continuation against `4e58548` covers account authentication/profile, Admin
-account actions, matrix layouts and configurable pricing in the
-[account/layout/pricing supplement](20_FE_ACCOUNT_LAYOUT_PRICING_CONTRACT.md).
-It records an unresolved User Service session-versus-Bearer integration gap;
-generated User functions alone are not proof of usable SPA authentication.
+Other optional properties, including pending payment details, retain their DTO
+contract. Ticket checkedInAt is null for ISSUED and the original committed instant
+for USED; lookup never grants another admission or exposes the internal actor.
 
-## Evidence and limits
+User request customizers mark CreateStaffAccountRequest.password,
+ConfirmEmailVerificationRequest.password and ChangeCurrentUserPasswordRequest
+currentPassword/newPassword as format=password and writeOnly. Confirmation token
+is writeOnly. This metadata does not replace validation or permit logging secrets.
 
-Ticket read continuation (2026-11-17): owner GET
-`/api/v1/bookings/{bookingId}/tickets` and ADMIN POST
-`/api/v1/bookings/management/tickets/lookup` add nullable `checkedInAt`.
-ISSUED returns null; USED returns its original committed check-in instant.
-This is display data, not a second admission authorization. QR is still exposed
-only in the owner ticket JSON, never echoed by lookup. Check-in actor remains
-internal. FE clients were not regenerated; runtime was not verified here.
-
-Latest source contract (2026-11-16): `GET /api/v1/bookings` now accepts optional
-`period=UPCOMING|PAST`. Example: `/api/v1/bookings?period=PAST&page=0&size=10`.
-Both periods require CONFIRMED and non-null showtimeEndsAt. UPCOMING uses end >
-server UTC cutoff; PAST uses end <= cutoff, including equality. One cutoff is
-captured per request for content/count. Owner/status/period filters are applied
-before database pagination; an additional status filter intersects CONFIRMED.
-Omit period to retain previous behavior. Unknown enum values fail binding.
-Bookings with unknown end remain accessible without period filtering. Include
-period in the FE query cache key and reset page on changes. FE is not modified.
-This uses reservation-time snapshots; schedule changes and historical backfill
-remain unresolved. Earlier notes that no period query exists describe prior steps.
-
-Reservation snapshot continuation: Inventory now emits `seat-reserved` version
-2 with `showtimeEndsAt` from its Showtime entity. Booking accepts versions 1/2,
-requires a valid end instant for v2 and persists it with the seat snapshot.
-Deploy V6 and the Booking consumer before the Inventory producer. Old v1 events
-and historical bookings may retain null. Schedule changes after reservation
-are not propagated by this event; no time-tab query is implemented yet.
-
-2026-11-16 persistence preparation: BookingResponse adds nullable
-`showtimeEndsAt` (date-time). Booking migration V6 adds the matching nullable
-MySQL column and owner/status/end-time index. Inventory synchronization is not
-implemented yet, so clients must expect null for old and new bookings. No time
-tab query is exposed by this preparation. Apply V6 before starting the updated
-Booking Service; migration was not executed during this change.
-
-Booking history decision (2026-11-16): the boundary for moving a confirmed
-booking to the past tab is the showtime's `endsAt`. Upcoming includes ongoing
-screenings while `endsAt > serverNow`; past begins at `endsAt <= serverNow`.
-Compare instants on the server, not browser time or calendar date. This is an
-approved business rule, not an implemented time-filter query parameter. Booking
-currently lacks the showtime time projection needed to filter/count locally
-before pagination. Null historical times must not be treated as past or future.
-
-Runtime OpenAPI review on 2026-11-16: read-only GET of
-`http://localhost:8084/v3/api-docs` exposes `GET /api/v1/bookings` with optional
-`status` as an array whose items enumerate all seven BookingStatus values.
-It also exposes page default 0/minimum 0 and size default 20/minimum 1/maximum 100. This verifies schema exposure on that local instance only; owner-scoped
-query results, invalid requests and concurrent pagination were not exercised.
-
-For FE integration, serialize multiple values using repeated query parameters:
-
-```typescript
-const params = new URLSearchParams({ page: "0", size: "10" });
-for (const status of ["PENDING", "RESERVED"]) params.append("status", status);
-// GET /api/v1/bookings?${params.toString()} using the existing authenticated client.
-```
-
-When changing the selected statuses, reset page to 0 and include a sorted,
-deduplicated status array in the query cache key along with owner/page/size.
-Read totals from the returned page metadata. Regenerate the existing client
-from the running schema; do not create a second booking API wrapper or filter
-one returned page to simulate totals. This snippet is integration guidance;
-the FE repository was not modified.
-
-Runtime OpenAPI review on 2026-11-16: read-only GET of
-`http://localhost:8084/v3/api-docs` exposes `GET /api/v1/bookings` with optional
-`status` as an array whose items enumerate all seven BookingStatus values.
-It also exposes page default 0/minimum 0 and size default 20/minimum 1/maximum 100. This verifies schema exposure on that local instance only; owner-scoped
-query results, invalid requests and concurrent pagination were not exercised.
-
-For FE integration, serialize multiple values using repeated query parameters:
-
-```typescript
-const params = new URLSearchParams({ page: "0", size: "10" });
-for (const status of ["PENDING", "RESERVED"]) params.append("status", status);
-// GET /api/v1/bookings?${params.toString()} using the existing authenticated client.
-```
-
-When changing the selected statuses, reset page to 0 and include a sorted,
-deduplicated status array in the query cache key along with owner/page/size.
-Read totals from the returned page metadata. Regenerate the existing client
-from the running schema; do not create a second booking API wrapper or filter
-one returned page to simulate totals. This snippet is integration guidance;
-the FE repository was not modified.
-
-2026-11-16 continuation: the optional `status` query parameter also supports
-repeated values, for example `?status=PENDING&status=RESERVED&page=0&size=10`.
-Statuses are combined with OR inside the authenticated owner's bookings. The
-database applies this filter to both page content and total count; duplicate
-values are deduplicated. Single-value requests remain compatible. Omitted or
-empty lists return the unfiltered owner list; invalid enum values and null list
-elements are rejected. No named tab semantics are inferred from these values.
-
-2026-11-16: `GET /api/v1/bookings` accepts optional single `status`:
-PENDING, RESERVED, CONFIRMED, REJECTED, PAYMENT_FAILED, CANCELLED or EXPIRED.
-Example: `/api/v1/bookings?status=CONFIRMED&page=0&size=10`. The authenticated
-owner and status filter apply before pagination, including total counts.
-Omission preserves the existing list. Invalid enum values fail request binding.
-This does not implement upcoming/past tabs or check-in filtering. FE clients
-were not regenerated and runtime behavior was not verified.
-
-- Continuation from `0ec5532` adds the paged, permission-protected
-  [showtime management API](22_SHOWTIME_MANAGEMENT_API.md). It preserves the older
-  array endpoints used by current FE and has not been adopted by that client.
-
-- BE controllers, DTOs, services, enums, security configurations, response/error
-  factories and current Flyway migrations define the behavior described here.
-- The local `cinematic-web` checkout was read only. Reviewed its OpenAPI
-  metadata, movie/booking generated clients, Axios mutator and Admin showtime
-  create caller. No FE files were changed or regenerated.
-- FE `openapi/movie-service.metadata.md` still contains placeholders for the
-  source commit, working-tree state and export time. Its JSON is useful for
-  comparison but cannot certify the current runtime revision.
-- FE Inventory metadata declares `22dfdc130bec4939ed6613ab01ed1b37f0e616da` and
-  an export on 2026-10-21. It explicitly does not verify build provenance.
-- FE `orval.config.ts` reads the five services' local `/v3/api-docs` endpoints,
-  rather than these stored snapshots. The Axios mutator returns the HTTP body
-  unchanged; it does not unwrap an application-level `data` property.
-- No services were started, runtime specs fetched, client generation performed,
-  or automated checks run. Whole-spec `operationId` uniqueness is unverified.
+Owner pickup may report WAITING_FOR_TICKETS with null QR/expiry during Inventory
+unavailability only when Booking proves local issuance is incomplete. It cannot
+report READY without live context. See the ticket contract for full guards.
+Print-simulation GET returns a stored snapshot, not current eligibility or proof
+of physical printing. GET/POST require BOOKING_PRINT_SIMULATOR_ENABLED.
 
 ## Response and authorization boundaries
 
@@ -246,29 +96,29 @@ Domain errors handled by `GlobalExceptionHandler` use `ApiResponse` with an
 `error` containing `code`, `message`, `category`, and `details`. A `204` response
 has no JSON body. Do not access `.data` uniformly on every successful endpoint.
 
-| Flow / route                                                         | Body and status from source                                                                                | Authorization boundary                                                                         |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `POST /api/v1/movies`                                                | `201`, raw `MovieResponse`; movie and versions in one transaction                                          | Service: `movie:manage`; Gateway requires authentication for writes                            |
-| `PUT /api/v1/movies/{id}`                                            | `200`, raw `MovieResponse`; full replacement including every persisted screening version                   | Same as create                                                                                 |
-| `GET /api/v1/movies/catalog`                                         | `200`, raw `PageResponse<MovieResponse>`                                                                   | Public GET at service and Gateway                                                              |
-| `GET /api/v1/movies/{movieId}/screening-versions`                    | `200`, raw array; omit `active` to include inactive versions                                               | Public GET                                                                                     |
-| `POST /api/v1/movies/{movieId}/screening-versions`                   | `201`, raw version; duplicate full identity is `409`, not an idempotent success                            | Service: `movie:manage`; retained existing API, not an extra step after movie creation         |
-| `PUT /api/v1/movies/{movieId}/screening-versions/{versionId}/active` | `200`, raw version; requires `active` and `expectedVersion`                                                | Service: `movie:manage`                                                                        |
-| `POST /api/v1/showtimes`                                             | `201`, raw `ShowtimeResponse`                                                                              | Service: `showtime:manage`; authenticated write at Gateway                                     |
-| `POST /api/v1/showtimes/batch`                                       | `201`, raw ordered `ShowtimeResponse[]`; accepts 1–50 complete showtime requests and one `clientRequestId` | Service: `showtime:manage`; authenticated write at Gateway                                     |
-| `GET /api/v1/showtimes/bookable`                                     | `200`, raw array; `cinemaId`, `from`, `to`, optional `movieId`                                             | Public GET                                                                                     |
-| `GET /api/v1/showtimes/{showtimeId}/seat-map`                        | `200`, raw `ShowtimeSeatMapResponse`; read does not reserve seats                                          | Public GET                                                                                     |
-| `GET /api/v1/showtimes/{showtimeId}/seat-quote`                      | `200`, raw `ShowtimeSeatQuoteResponse`; repeated `seatNumbers` query parameters                            | Public GET; default-group quote                                                                |
-| `POST /api/v1/showtimes/{showtimeId}/seat-quote`                     | `200`, raw `ShowtimeGroupedSeatQuoteResponse`; per-seat ticket groups                                      | Direct Inventory permits anonymous POST; current Gateway requires authentication for this POST |
-| `POST /api/v1/bookings`                                              | `202`, `ApiResponse<BookingResponse>`, `Location` points to the booking                                    | Authenticated; owner derived from `CurrentUser.id()`                                           |
-| `GET /api/v1/bookings`, `GET /api/v1/bookings/{bookingId}`           | `200`, wrapped page or booking                                                                             | Authenticated; service enforces ownership                                                      |
-| `POST /api/v1/bookings/{bookingId}/cancel`                           | `200`, wrapped booking                                                                                     | Authenticated owner; valid lifecycle state required                                            |
-| `POST /api/v1/auth/registrations`                                    | `202`, generic response; email verification intent only, no password accepted                              | Public; per-address resend cooldown                                                            |
-| `POST /api/v1/auth/email-verifications/confirm`                      | `204`; consumes email token and chosen password, creates verified `USER` account                           | Public; requires token possession                                                              |
-| `GET /api/v1/bookings/management/**`                                 | Admin read operations from `BookingManagementController`                                                   | ADMIN role at service and Gateway                                                              |
-| `GET /api/v1/payments/management/by-booking/{bookingId}`             | `200`, wrapped page of payment attempts                                                                    | Service: ADMIN **and** `payment:read`; Gateway: ADMIN                                          |
-| `GET /api/v1/payments/management/{paymentId}`                        | `200`, wrapped payment                                                                                     | Same as payment list                                                                           |
-| `GET /api/v1/payments/bookings/{bookingId}/checkout`                 | `200`, wrapped payment status and nullable `checkoutUri`                                                   | Authenticated owner; Payment Service matches both booking and current user                     |
+| Flow / route                                                         | Body and status from source                                                                                | Authorization boundary                                                                 |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `POST /api/v1/movies`                                                | `201`, raw `MovieResponse`; movie and versions in one transaction                                          | Service: `movie:manage`; Gateway requires authentication for writes                    |
+| `PUT /api/v1/movies/{id}`                                            | `200`, raw `MovieResponse`; full replacement including every persisted screening version                   | Same as create                                                                         |
+| `GET /api/v1/movies/catalog`                                         | `200`, raw `PageResponse<MovieResponse>`                                                                   | Public GET at service and Gateway                                                      |
+| `GET /api/v1/movies/{movieId}/screening-versions`                    | `200`, raw array; omit `active` to include inactive versions                                               | Public GET                                                                             |
+| `POST /api/v1/movies/{movieId}/screening-versions`                   | `201`, raw version; duplicate full identity is `409`, not an idempotent success                            | Service: `movie:manage`; retained existing API, not an extra step after movie creation |
+| `PUT /api/v1/movies/{movieId}/screening-versions/{versionId}/active` | `200`, raw version; requires `active` and `expectedVersion`                                                | Service: `movie:manage`                                                                |
+| `POST /api/v1/showtimes`                                             | `201`, raw `ShowtimeResponse`                                                                              | Service: `showtime:manage`; authenticated write at Gateway                             |
+| `POST /api/v1/showtimes/batch`                                       | `201`, raw ordered `ShowtimeResponse[]`; accepts 1–50 complete showtime requests and one `clientRequestId` | Service: `showtime:manage`; authenticated write at Gateway                             |
+| `GET /api/v1/showtimes/bookable`                                     | `200`, raw array; `cinemaId`, `from`, `to`, optional `movieId`                                             | Public GET                                                                             |
+| `GET /api/v1/showtimes/{showtimeId}/seat-map`                        | `200`, raw `ShowtimeSeatMapResponse`; read does not reserve seats                                          | Public GET                                                                             |
+| `GET /api/v1/showtimes/{showtimeId}/seat-quote`                      | `200`, raw `ShowtimeSeatQuoteResponse`; repeated `seatNumbers` query parameters                            | Public GET; default-group quote                                                        |
+| `POST /api/v1/showtimes/{showtimeId}/seat-quote`                     | `200`, raw `ShowtimeGroupedSeatQuoteResponse`; per-seat ticket groups                                      | Public POST at Inventory and Gateway; pricing and availability checks still apply      |
+| `POST /api/v1/bookings`                                              | `202`, `ApiResponse<BookingResponse>`, `Location` points to the booking                                    | Authenticated; owner derived from `CurrentUser.id()`                                   |
+| `GET /api/v1/bookings`, `GET /api/v1/bookings/{bookingId}`           | `200`, wrapped page or booking                                                                             | Authenticated; service enforces ownership                                              |
+| `POST /api/v1/bookings/{bookingId}/cancel`                           | `200`, wrapped booking                                                                                     | Authenticated owner; valid lifecycle state required                                    |
+| `POST /api/v1/auth/registrations`                                    | `202`, generic response; email verification intent only, no password accepted                              | Public; per-address resend cooldown                                                    |
+| `POST /api/v1/auth/email-verifications/confirm`                      | `204`; consumes email token and chosen password, creates verified `USER` account                           | Public; requires token possession                                                      |
+| `GET /api/v1/bookings/management/**`                                 | Admin read operations from `BookingManagementController`                                                   | ADMIN role at service and Gateway                                                      |
+| `GET /api/v1/payments/management/by-booking/{bookingId}`             | `200`, wrapped page of payment attempts                                                                    | Service: ADMIN **and** `payment:read`; Gateway: ADMIN                                  |
+| `GET /api/v1/payments/management/{paymentId}`                        | `200`, wrapped payment                                                                                     | Same as payment list                                                                   |
+| `GET /api/v1/payments/bookings/{bookingId}/checkout`                 | `200`, wrapped payment status and nullable `checkoutUri`                                                   | Authenticated owner; Payment Service matches both booking and current user             |
 
 The Gateway and each service independently enforce their configured boundary.
 This review records the POST quote distinction; it does not grant anonymous
@@ -808,15 +658,3 @@ changing the data. Confirm descending IDs within each timestamp tie, no overlap
 or skipped records at those boundaries, unchanged totals and owner-only results.
 No tests, application startup, endpoint calls or database writes were performed.
 P0.2/P5.1 runtime verification remains pending.
-
-Booking and reactor production sources compiled successfully with:
-
-```powershell
-mvn -o "-Dmaven.repo.local=C:/Users/Administrator/.m2/repository" -pl services/booking-service -am -DskipTests compile
-```
-
-The sandboxed attempt failed while reading the cached Eureka dependency; the
-same command succeeded with approved access outside the sandbox. Static review
-confirmed owner scoping and the existing controller/client contract;
-`git diff --check` passed. No tests were written or executed for this small
-ordering change; no runtime behavior or MySQL query plan is certified by compile.

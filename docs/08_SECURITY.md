@@ -2463,7 +2463,10 @@ Rules:
 - Financial audit persistence remains owned exclusively by Payment Service.
 - JPA financial-audit entities must not be exposed directly as HTTP contracts.
 - Financial audit records must not contain CVV, card credentials, provider secrets, bearer tokens, raw authorization material, or unrestricted provider payloads.
-- Provider webhook routes remain outside customer JWT authorization and continue to require provider-specific request authentication.
+- Payment Service permits anonymous webhook POSTs and delegates verification
+  to provider-specific verifiers. Gateway currently requires authentication for
+  these requests through its general `/api/**` rule; public provider callback
+  exposure is not yet an end-to-end capability.
 - Security verification must cover unauthenticated `401`, insufficient-authority `403`, and explicitly permitted access for every privileged Payment endpoint.
 
 Implemented R27.10.8 verification covers the refund, reconciliation resolve/reject, and financial-audit read endpoints using their real controllers rather than security probe endpoints.
@@ -3096,8 +3099,8 @@ mvn clean verify
 See:
 
 ```text
-docs/00_PROJECT_CONTEXT.md
-docs/01_AI_CONTEXT.md
+README.md
+AGENTS.md
 docs/02_ARCHITECTURE.md
 docs/03_TECHNOLOGY_STACK.md
 docs/04_MODULES.md

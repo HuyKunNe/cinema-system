@@ -16,7 +16,9 @@ Current baseline:
 - Inventory lifecycle-release locking is undergoing post-R27 hardening.
 - R28 Notification Service is deferred.
 
-A placeholder Maven module or Config Server file does not make a service deployable. Only completed roadmap checkpoints define operational capability.
+A placeholder Maven module or Config Server file does not make a service deployable.
+Check the application entry point, effective configuration and pending verification
+gates; historical milestone completion alone does not establish runtime readiness.
 
 ---
 
@@ -53,21 +55,11 @@ secured.
 - Redis when exercising distributed-lock functionality
 - Kafka when exercising event-driven or Outbox publication functionality
 
-Docker and Docker Compose are approved technologies, but the repository does
-not currently contain a verified root Compose manifest. Therefore:
-
-```bash
-docker compose up
-```
-
-is not yet an authoritative full-system startup command.
-
-The first approved Docker adoption will be introduced in a later checkpoint for
-local Kafka infrastructure. Until that checkpoint is implemented and verified,
-Kafka must be started through the developer's existing local installation or
-another explicitly documented development environment. Docker support for
-Kafka must not be interpreted as completed containerization of the Spring
-services, MySQL, Redis, or the full platform.
+Docker Compose has not been selected as the deployment model. There is no
+verified root Compose manifest, so `docker compose up` is not a supported
+full-system startup command. Use the existing local Kafka installation or an
+explicitly provisioned broker; this does not imply containerization of the
+Spring services, MySQL, Redis or the whole platform.
 
 ---
 
@@ -160,37 +152,47 @@ issuers in a production-capable profile.
 
 ## Payment Service
 
-| Variable                                     | Required                  | Development default                 |
-| -------------------------------------------- | ------------------------- | ----------------------------------- |
-| `PAYMENT_SERVICE_PORT`                       | No                        | `8085`                              |
-| `PAYMENT_DB_URL`                             | No                        | Local MySQL `cinema_payment_db` URL |
-| `PAYMENT_DB_USERNAME`                        | Yes                       | None                                |
-| `PAYMENT_DB_PASSWORD`                        | Yes                       | None                                |
-| `PAYMENT_PROVIDER`                           | No                        | `MOCK`                              |
-| `PAYMENT_PROVIDER_OPERATION_BATCH_SIZE`      | No                        | `20`                                |
-| `PAYMENT_PROVIDER_OPERATION_LEASE_DURATION`  | No                        | `30s`                               |
-| `PAYMENT_PROVIDER_WEBHOOK_MAXIMUM_BODY_SIZE` | No                        | `64KB`                              |
-| `PAYMENT_KAFKA_ENABLED`                      | No                        | `true`                              |
-| `CINEMA_AUTH_ISSUER`                         | Yes for protected runtime | None                                |
-| `CINEMA_AUTH_JWK_SET_URI`                    | Yes for protected runtime | None                                |
-| `CINEMA_AUTH_AUDIENCE`                       | No                        | `cinema-api`                        |
+| Variable                                        | Required                  | Development default                 |
+| ----------------------------------------------- | ------------------------- | ----------------------------------- |
+| `PAYMENT_SERVICE_PORT`                          | No                        | `8085`                              |
+| `PAYMENT_DB_URL`                                | No                        | Local MySQL `cinema_payment_db` URL |
+| `PAYMENT_DB_USERNAME`                           | Yes                       | None                                |
+| `PAYMENT_DB_PASSWORD`                           | Yes                       | None                                |
+| `PAYMENT_PROVIDER`                              | No                        | `MOCK`                              |
+| `PAYMENT_PROVIDER_OPERATION_BATCH_SIZE`         | No                        | `20`                                |
+| `PAYMENT_PROVIDER_OPERATION_LEASE_DURATION`     | No                        | `30s`                               |
+| `PAYMENT_PROVIDER_OPERATION_SCHEDULING_ENABLED` | No                        | `false`                             |
+| `PAYMENT_OUTBOX_ENABLED`                        | No                        | `true`                              |
+| `PAYMENT_PROVIDER_WEBHOOK_MAXIMUM_BODY_SIZE`    | No                        | `64KB`                              |
+| `PAYMENT_KAFKA_ENABLED`                         | No                        | `true`                              |
+| `CINEMA_AUTH_ISSUER`                            | Yes for protected runtime | None                                |
+| `CINEMA_AUTH_JWK_SET_URI`                       | Yes for protected runtime | None                                |
+| `CINEMA_AUTH_AUDIENCE`                          | No                        | `cinema-api`                        |
 
 Provider webhook secrets and credentials are intentionally absent because no
 production provider adapter is implemented. They must later be supplied through
 secret management, never committed configuration.
 
-## Future User Service
+## User Service
 
-The exact environment-variable names become authoritative only when the User
-Service configuration is implemented. The deployment must eventually provide:
+User Service configuration is implemented. Supply values for the enabled flows:
 
-- User database credentials
-- Environment-specific issuer URI
-- Public endpoint and JWK Set endpoint configuration
-- OAuth2 client credentials through secret management
-- RSA signing-key references
-- Key identifiers and rotation state
-- MFA provider or credential configuration for privileged accounts
+| Variables                                                                                           | Purpose                                        |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| USER_DB_URL / USER_DB_USERNAME / USER_DB_PASSWORD                                                   | Service-owned MySQL datasource                 |
+| USER_AUTHORIZATION_SERVER_ISSUER                                                                    | Issuer reachable by browser and API clients    |
+| USER_JWT_SIGNING_ENABLED / USER_JWT_SIGNING_KEY_ID                                                  | Enable configured signing key and identify it  |
+| USER_JWT_PRIVATE_KEY_LOCATION / USER_JWT_PUBLIC_KEY_LOCATION                                        | External RSA key resources, never key contents |
+| USER_JWT_AUDIENCES                                                                                  | Access-token audience                          |
+| CINEMA_AUTH_ISSUER / CINEMA_AUTH_JWK_SET_URI / CINEMA_AUTH_AUDIENCE                                 | Trust configuration for Bearer account APIs    |
+| USER_GOOGLE_LOGIN_ENABLED / USER_GOOGLE_CLIENT_ID / USER_GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI | Optional Google identity provider              |
+| USER_MAIL_HOST / USER_MAIL_PORT / USER_MAIL_USERNAME / USER_MAIL_PASSWORD                           | SMTP used by registration                      |
+| USER_REGISTRATION_EMAIL_FROM / USER_REGISTRATION_VERIFICATION_URL / USER_REGISTRATION_PAGE_URL      | Sender and FE registration/verification links  |
+
+Google client_secret.json is not loaded automatically. Registered OAuth clients
+and Admin accounts must be provisioned through an approved process; authority
+seed migration alone does not create them. See
+[registration and Google Login](27_USER_REGISTRATION_GOOGLE_LOGIN.md).
 
 Do not store signing private-key material in the Config Server classpath
 repository.
@@ -295,7 +297,15 @@ migration.
 
 # Build and Verification
 
-Run the final verification from the repository root:
+Install reactor dependencies before running an individual service:
+
+```bash
+mvn -DskipTests install
+```
+
+This compiles test sources but skips test execution. The verification/test
+commands below are for explicitly authorized checks; do not run tests by default.
+Run final checkpoint verification from the repository root when authorized:
 
 ```bash
 mvn clean verify
@@ -374,7 +384,7 @@ Spring applications:
 1. Config Server
 2. Discovery Server
 3. User Service Authorization Server
-4. Movie Service, Inventory Service and Booking Service
+4. Movie Service, Inventory Service, Booking Service and Payment Service
 5. API Gateway
 
 Gateway may start earlier for route-development work, but end-to-end readiness
@@ -389,7 +399,7 @@ configuration; that configuration must not leak into production profiles.
 # Run Config Server
 
 ```bash
-mvn -pl infrastructure/config-service -am spring-boot:run
+mvn -pl infrastructure/config-service spring-boot:run
 ```
 
 Verify:
@@ -405,7 +415,7 @@ Do not continue until the health response is successful.
 # Run Discovery Server
 
 ```bash
-mvn -pl infrastructure/discovery-service -am spring-boot:run
+mvn -pl infrastructure/discovery-service spring-boot:run
 ```
 
 Verify health:
@@ -427,7 +437,7 @@ http://localhost:8761
 Set database credentials, then run:
 
 ```bash
-mvn -pl services/movie-service -am spring-boot:run
+mvn -pl services/movie-service spring-boot:run
 ```
 
 Verify:
@@ -452,7 +462,7 @@ Confirm:
 Set database and security trust configuration, then run:
 
 ```bash
-mvn -pl services/inventory-service -am spring-boot:run
+mvn -pl services/inventory-service spring-boot:run
 ```
 
 Verify:
@@ -494,7 +504,7 @@ export CINEMA_AUTH_ISSUER='http://localhost:8082'
 export CINEMA_AUTH_JWK_SET_URI='http://localhost:8082/oauth2/jwks'
 export CINEMA_AUTH_AUDIENCE='cinema-api'
 
-mvn -pl services/booking-service -am spring-boot:run
+mvn -pl services/booking-service spring-boot:run
 ```
 
 PowerShell:
@@ -506,7 +516,7 @@ $env:CINEMA_AUTH_ISSUER = "http://localhost:8082"
 $env:CINEMA_AUTH_JWK_SET_URI = "http://localhost:8082/oauth2/jwks"
 $env:CINEMA_AUTH_AUDIENCE = "cinema-api"
 
-./mvnw -pl services/booking-service -am spring-boot:run
+.\mvnw.cmd -pl services/booking-service spring-boot:run
 ```
 
 Verify:
@@ -532,6 +542,23 @@ Service tables or publish events outside the documented Event Catalog contract.
 
 ---
 
+# Run Payment Service
+
+Set Payment datasource and JWT trust configuration, Kafka connectivity and the
+provider worker flag for flows that need it:
+
+```powershell
+$env:PAYMENT_PROVIDER = "MOCK"
+$env:PAYMENT_PROVIDER_OPERATION_SCHEDULING_ENABLED = "true"
+mvn -pl services/payment-service spring-boot:run
+```
+
+The worker defaults to disabled. Kafka consumer and outbox flags are separate;
+all required steps must be enabled for saga convergence. Selecting VNPAY/MOMO
+does not create adapters that are absent from the source.
+
+---
+
 # Run API Gateway
 
 Supply the trusted Authorization Server configuration before starting Gateway.
@@ -553,7 +580,7 @@ $env:CINEMA_AUTH_ISSUER = "http://localhost:8082"
 $env:CINEMA_AUTH_JWK_SET_URI = "http://localhost:8082/oauth2/jwks"
 $env:CINEMA_AUTH_AUDIENCE = "cinema-api"
 
-./mvnw -pl infrastructure/gateway-service spring-boot:run
+.\mvnw.cmd -pl infrastructure/gateway-service spring-boot:run
 ```
 
 Verify the public health endpoint:
@@ -585,12 +612,16 @@ authorization rules.
 
 # User Service Deployment Requirements
 
-This section combines the implemented R25.8 foundation with requirements that
-remain for later R25 checkpoints.
+User Service hosts Spring Authorization Server and implements configured
+RSA signing/JWK publication. Supply the signing, database and issuer settings
+listed above, then run:
 
-User Service hosts Spring Authorization Server with an environment-specific
-issuer. Public JWK publication and production signing-key readiness remain
-R25.10 work.
+```bash
+mvn -pl services/user-service spring-boot:run
+```
+
+Key custody, rotation, public endpoint readiness and other production controls
+still require deployment verification; source support is not production readiness.
 
 Required production characteristics:
 

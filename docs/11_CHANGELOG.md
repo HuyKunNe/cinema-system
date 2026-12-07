@@ -104,8 +104,7 @@ for 15 modules. Runtime Hibernate/API behavior remains unverified.
 WAITING_FOR_TICKETS response during Inventory unavailability when a locked
 Booking read proves issuance is incomplete. Both QR and expiry remain null.
 Cancellation/status changes are re-read under the same booking lock; equal
-ticket/seat counts or ambiguous local data still propagate the dependency
-503. No fallback can issue credentials. Staff lookup and print simulation
+ticket/seat counts or ambiguous local data still propagate the dependency 503. No fallback can issue credentials. Staff lookup and print simulation
 remain dependent on verified remote context. Added source-only regression
 coverage for missing tickets, matching counts and cancellation during lookup;
 tests are not executed. No migration, FE or endpoint/DTO changes.
@@ -135,7 +134,7 @@ nullable response fields. Observed operation IDs were present/unique within
 each of the five service specs; Inventory batch minItems is now 1. Offline
 Booking reactor compile with -DskipTests succeeded (17 modules). No tests,
 migrations, API writes, FE edits or client generation. P0.2 and broader P0.3
-verification remain open; see docs/26_RUNTIME_CONTRACT_REVIEW.md.
+verification remain open.
 
 2026-11-20 booking pickup pass: added owner-only pickup-pass reads and scoped
 Staff/Admin booking QR lookup. V13 adds a separate stable random credential
@@ -356,7 +355,7 @@ Current status:
   compilation; reload and runtime re-verification remain pending.
 - Gateway public cinema GET returned 200; anonymous management/history reads
   returned 401. No authenticated writes, tests, SQL/database commands or service
-  restarts. See 26_RUNTIME_CONTRACT_REVIEW.md for evidence and access limits.
+  restarts. Runtime integration verification remains open.
 
 ### P5.1 — Deterministic customer booking history ordering
 
@@ -2909,7 +2908,7 @@ Future entries must:
 # Related Documentation
 
 ```text
-docs/00_PROJECT_CONTEXT.md
+README.md
 docs/02_ARCHITECTURE.md
 docs/07_EVENT_CATALOG.md
 docs/08_SECURITY.md

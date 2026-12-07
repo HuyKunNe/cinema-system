@@ -2036,8 +2036,8 @@ mvn clean verify
 See:
 
 ```text
-docs/00_PROJECT_CONTEXT.md
-docs/01_AI_CONTEXT.md
+README.md
+AGENTS.md
 docs/02_ARCHITECTURE.md
 docs/03_TECHNOLOGY_STACK.md
 docs/04_MODULES.md

@@ -473,12 +473,12 @@ User Service owns identity, credentials, authorization, user profiles, OAuth2
 and OpenID Connect persistence, refresh-token state, MFA state, and security
 audit records.
 
-This section defines the data contract completed in R25. Flyway V1–V11
-implement identity, profile, credentials, authority assignments, email
-verification, registered clients, OAuth2 authorization and consent,
-refresh-token history, registered-client lifecycle state, revocation auditing,
-and general security auditing. Password-reset and MFA persistence remain future
-scope.
+The current Flyway files use V1\_\_baseline_schema.sql for identity, profile,
+credentials, email verification, OAuth2 authorization/consent, refresh history
+and auditing. V2 seeds authorities, V3 adds external identities and pending
+registration, and V4 adds Staff cinema assignments. The earlier V1–V11 numbering
+is historical, not the migration sequence to run now. Password-reset and MFA
+persistence remain future scope.
 
 Conceptual tables:
 
@@ -501,7 +501,7 @@ user_mfa_methods
 security_audit_events
 ```
 
-Implemented tables through R25 closure:
+Implemented tables in the current User migrations:
 
 ```text
 users
@@ -518,6 +518,9 @@ oauth2_authorization_consent
 oauth2_refresh_token_history
 oauth2_revocation_audit_events
 security_audit_events
+pending_user_registrations
+user_external_identities
+staff_cinema_assignments
 ```
 
 `security_audit_events` stores append-oriented general security activity. Its columns
@@ -2470,6 +2473,6 @@ mvn clean verify
 See:
 
 ```text
-docs/00_PROJECT_CONTEXT.md
-docs/01_AI_CONTEXT.md
+README.md
+AGENTS.md
 ```

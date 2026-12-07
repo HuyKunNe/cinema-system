@@ -191,8 +191,10 @@ Shared exception types include:
 - `ForbiddenException`
 - `ResourceLockedException`
 - `InternalServerException`
+- `ServiceUnavailableException`
+- `VersionConflictException`
 
-Each business service defines a service-owned error-code enum implementing the
+Each business service defines a service-owned error-code type implementing the
 shared `ErrorCode` contract.
 
 Example:
@@ -217,6 +219,21 @@ Rules:
 
 Existing uses of `IllegalArgumentException` or `IllegalStateException` in
 production code are migration candidates. They do not authorize new uses.
+
+Unresolved migration cases require a service-owned error contract before replacement:
+
+- BookingTicket constructor/state guards and unsupported capacity currently use
+  Java exceptions. Preserve existing messages and mappings until the matching
+  business error code and HTTP behavior are decided.
+- Search/storage validation and serialization boundaries in common modules,
+  Kafka and ShowtimeBatchPayloadCodec require boundary-specific translation.
+- JWT, signing, bootstrap, audit, outbox configuration and timeout invariants
+  must be classified as technical failures before choosing a shared subtype.
+
+Shared subtypes do not supply missing service error codes. CommonErrorCode only
+provides RESOURCE_LOCKED; do not invent codes or change response status while
+normalizing exceptions. Non-instantiable utility guards and test assertions are
+not automatically business failures.
 
 Tests may use assertion failures supplied by JUnit or AssertJ. Test helper
 failure behavior should still be explicit and descriptive.
@@ -641,7 +658,7 @@ test(inventory): verify concurrent ShowSeat hold
 - Durable architectural decisions require an ADR.
 - `docs/10_ROADMAP.md` defines planned scope and completion criteria.
 - `docs/11_CHANGELOG.md` records completed history.
-- `docs/00_PROJECT_CONTEXT.md` and `docs/01_AI_CONTEXT.md` reflect the current
+- `README.md` and `AGENTS.md` describe the current
   active checkpoint.
 - Update architecture, security, module, deployment, and dependency documents
   when their contracts change.
